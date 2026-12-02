@@ -191,6 +191,111 @@
         font-weight: 500;
         background-color: #ffffff;
         padding: 0 2rem 0 0.85rem;
+        cursor: pointer;
+    }
+
+    .role-name-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: #dbeafe;
+        color: #2563eb;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+    }
+
+    .btn-action-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        background-color: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        padding: 0;
+    }
+
+    .btn-action-icon.btn-action-view {
+        color: #3b82f6;
+        border: 1px solid #bfdbfe;
+    }
+    .btn-action-icon.btn-action-view:hover {
+        background-color: #eff6ff;
+        border-color: #3b82f6;
+        color: #1d4ed8;
+    }
+
+    .btn-action-icon.btn-action-edit {
+        color: #d97706;
+        border: 1px solid #fde68a;
+    }
+    .btn-action-icon.btn-action-edit:hover {
+        background-color: #fffbeb;
+        border-color: #f59e0b;
+        color: #b45309;
+    }
+
+    .btn-action-icon.btn-action-delete {
+        color: #ef4444;
+        border: 1px solid #fecaca;
+    }
+    .btn-action-icon.btn-action-delete:hover {
+        background-color: #fef2f2;
+        border-color: #ef4444;
+        color: #b91c1c;
+    }
+
+    .pagination-custom {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .pagination-custom .page-item .page-link {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        height: 34px;
+        padding: 0 0.6rem;
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: #64748b;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        text-decoration: none;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .pagination-custom .page-item:not(.active):not(.disabled):hover .page-link {
+        background-color: #f1f5f9;
+        color: #0f172a;
+    }
+
+    .pagination-custom .page-item.active .page-link {
+        background-color: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+        font-weight: 600;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+    }
+
+    .pagination-custom .page-item.disabled .page-link {
+        background-color: #f8fafc;
+        border-color: #e2e8f0;
+        color: #cbd5e1;
+        cursor: not-allowed;
     }
 </style>
 
@@ -205,8 +310,8 @@
 
     <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
-            <h1 class="dashboard-title">System Roles</h1>
-            <p class="dashboard-subtitle">Create and manage user access roles across the platform.</p>
+            <h1 class="dashboard-title">Roles</h1>
+            <p class="dashboard-subtitle">View and search system roles, descriptions, and status configurations.</p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <button type="button" class="btn btn-primary btn-sm align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm d-none" id="btnOpenCreateRoleModal">
@@ -230,12 +335,12 @@
                 <button type="button" class="btn btn-primary btn-search-action" id="btnSearchSubmit">
                     <i class="bi bi-search"></i> Search
                 </button>
-                <button type="button" class="btn-reset-action d-none" id="btnResetFilters">
-                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                <button type="button" class="btn-reset-action" id="btnResetFilters">
+                    <i class="bi bi-arrow-clockwise"></i> Reset
                 </button>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <label for="filterPageSize" class="small text-muted fw-semibold mb-0">Rows:</label>
+                <label for="filterPageSize" class="small text-muted fw-semibold mb-0">Rows per page:</label>
                 <select id="filterPageSize" class="filter-page-size-select">
                     <option value="10" selected>10</option>
                     <option value="20">20</option>
@@ -255,7 +360,7 @@
                         <th style="width: 90px;"># ID</th>
                         <th style="width: 28%;">Role Name</th>
                         <th>Description</th>
-                        <th style="width: 140px;" class="text-end">Actions</th>
+                        <th style="width: 140px;" class="text-end">Action</th>
                     </tr>
                 </thead>
                 <tbody id="rolesTableBody"></tbody>
@@ -302,7 +407,7 @@
         <div class="roles-card-footer">
             <span id="tableCountSummary" class="small text-muted">Showing 0 to 0 of 0 entries</span>
             <nav id="rolesPaginationNav" aria-label="Roles pagination">
-                <ul class="pagination pagination-sm mb-0" id="rolesPaginationUl"></ul>
+                <ul class="pagination-custom mb-0" id="rolesPaginationUl"></ul>
             </nav>
         </div>
     </div>

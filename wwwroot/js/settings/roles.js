@@ -145,8 +145,6 @@ $(function () {
     }
 
     function updateFilterResetVisibility() {
-        const hasFilter = Boolean(currentSearchTerm);
-        $btnResetFilters.toggleClass('d-none', !hasFilter);
         $searchClearBtn.toggle(Boolean($searchInput.val()));
     }
 
@@ -206,21 +204,23 @@ $(function () {
         items.forEach(item => {
             const id = item.id ?? 0;
             const name = escapeHtml(item.name || '');
-            const desc = escapeHtml(item.description || '—');
+            const descHtml = (item.description && item.description.trim())
+                ? escapeHtml(item.description.trim())
+                : '<span class="text-muted fst-italic">No description</span>';
 
             let actionHtml = `
-                <button type="button" class="dash-action-btn btn-view js-view-role" data-id="${id}" title="View Details">
+                <button type="button" class="btn-action-icon btn-action-view js-view-role" data-id="${id}" title="View Details">
                     <i class="bi bi-eye"></i>
                 </button>`;
             if (rolePermissions.isModify) {
                 actionHtml += `
-                <button type="button" class="dash-action-btn btn-edit js-edit-role" data-id="${id}" title="Edit Role">
+                <button type="button" class="btn-action-icon btn-action-edit js-edit-role" data-id="${id}" title="Edit Role">
                     <i class="bi bi-pencil-square"></i>
                 </button>`;
             }
             if (rolePermissions.isDelete) {
                 actionHtml += `
-                <button type="button" class="dash-action-btn btn-delete js-delete-role" data-id="${id}" title="Delete Role">
+                <button type="button" class="btn-action-icon btn-action-delete js-delete-role" data-id="${id}" title="Delete Role">
                     <i class="bi bi-trash3"></i>
                 </button>`;
             }
@@ -230,13 +230,13 @@ $(function () {
                     <td><span class="role-id-pill">#${id}</span></td>
                     <td>
                         <div class="role-name-badge">
-                            <span class="role-name-icon"><i class="bi bi-shield-check"></i></span>
+                            <span class="role-name-icon"><i class="bi bi-shield-lock-fill"></i></span>
                             <span>${name}</span>
                         </div>
                     </td>
-                    <td class="text-secondary">${desc}</td>
+                    <td class="text-secondary">${descHtml}</td>
                     <td class="text-end">
-                        <div class="dash-action-btn-group justify-content-end">${actionHtml}</div>
+                        <div class="d-inline-flex align-items-center gap-2">${actionHtml}</div>
                     </td>
                 </tr>
             `);
@@ -249,22 +249,19 @@ $(function () {
 
     function renderPagination() {
         $paginationUl.empty();
-        if (currentTotalPages <= 1) {
-            $paginationNav.addClass('d-none');
-            return;
-        }
         $paginationNav.removeClass('d-none');
 
+        const totalPages = Math.max(1, currentTotalPages);
         const prevDisabled = currentPageNumber <= 1 ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${prevDisabled}"><button class="page-link" data-page="${currentPageNumber - 1}">&laquo;</button></li>`);
+        $paginationUl.append(`<li class="page-item ${prevDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber - 1}" ${prevDisabled ? 'disabled' : ''}><i class="bi bi-chevron-left"></i></button></li>`);
 
-        for (let p = 1; p <= currentTotalPages; p++) {
+        for (let p = 1; p <= totalPages; p++) {
             const active = p === currentPageNumber ? 'active' : '';
-            $paginationUl.append(`<li class="page-item ${active}"><button class="page-link" data-page="${p}">${p}</button></li>`);
+            $paginationUl.append(`<li class="page-item ${active}"><button type="button" class="page-link" data-page="${p}">${p}</button></li>`);
         }
 
-        const nextDisabled = currentPageNumber >= currentTotalPages ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${nextDisabled}"><button class="page-link" data-page="${currentPageNumber + 1}">&raquo;</button></li>`);
+        const nextDisabled = currentPageNumber >= totalPages ? 'disabled' : '';
+        $paginationUl.append(`<li class="page-item ${nextDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber + 1}" ${nextDisabled ? 'disabled' : ''}><i class="bi bi-chevron-right"></i></button></li>`);
     }
 
     $paginationUl.on('click', '.page-link', function () {
