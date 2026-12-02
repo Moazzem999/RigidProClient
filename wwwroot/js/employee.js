@@ -700,18 +700,18 @@ $(function () {
                         <span class="fw-bold text-dark">${salary}</span>
                     </td>
                     <td class="text-end">
-                        <div class="dash-action-btn-group">
-                            <button type="button" class="dash-action-btn btn-view btn-view-employee" data-employee-id="${id}" title="View Employee Profile">
+                        <div class="employee-actions-group">
+                            <button type="button" class="btn-action-icon btn-action-view btn-view-employee" data-employee-id="${id}" title="View Employee Profile">
                                 <i class="bi bi-eye"></i>
                             </button>
                             ${employeePermissions.isModify ? `
-                            <button type="button" class="dash-action-btn btn-edit btn-edit-employee" data-employee-id="${id}" onclick="window.openEditEmployee('${id}'); if(window.event) window.event.stopPropagation();" title="Update Employee">
+                            <button type="button" class="btn-action-icon btn-action-edit btn-edit-employee" data-employee-id="${id}" onclick="window.openEditEmployee('${id}'); if(window.event) window.event.stopPropagation();" title="Update Employee">
                                 <i class="bi bi-pencil-square" style="pointer-events: none;"></i>
                             </button>
                             ` : ''}
                             ${employeePermissions.isDelete ? `
-                            <button type="button" class="dash-action-btn btn-delete btn-delete-employee text-danger" data-employee-id="${id}" onclick="window.confirmDeleteEmployee('${id}'); if(window.event) window.event.stopPropagation();" title="Delete Employee">
-                                <i class="bi bi-trash3" style="pointer-events: none;"></i>
+                            <button type="button" class="btn-action-icon btn-action-delete btn-delete-employee" data-employee-id="${id}" onclick="window.confirmDeleteEmployee('${id}'); if(window.event) window.event.stopPropagation();" title="Delete Employee">
+                                <i class="bi bi-trash" style="pointer-events: none;"></i>
                             </button>
                             ` : ''}
                         </div>
