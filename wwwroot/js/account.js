@@ -250,7 +250,6 @@ $(function () {
                             }
 
                             // Set cookies for server-side authorization and header population
-                            document.cookie = `zamzam_token=${encodeURIComponent(token)}; path=/; max-age=${expiresIn}; SameSite=Lax`;
                             document.cookie = `rigidpro_token=${encodeURIComponent(token)}; path=/; max-age=${expiresIn}; SameSite=Lax`;
                             document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=${expiresIn}; SameSite=Lax`;
                             document.cookie = `userDisplayName=${encodeURIComponent(displayName)}; path=/; max-age=${expiresIn}; SameSite=Lax`;

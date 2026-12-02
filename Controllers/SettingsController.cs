@@ -15,7 +15,7 @@ public class SettingsController : Controller
 
     private IActionResult AuthorizedSettingsView(string pageName)
     {
-        var token = Request.Cookies["zamzam_token"] ?? Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
+        var token = Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
         if (string.IsNullOrWhiteSpace(token))
         {
             _logger.LogWarning("Unauthorized attempt to access Settings {PageName} without authentication. Redirecting to Login.", pageName);

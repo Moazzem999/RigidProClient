@@ -36,7 +36,7 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult ChangePassword()
     {
-        var token = Request.Cookies["zamzam_token"] ?? Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
+        var token = Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
         if (string.IsNullOrWhiteSpace(token))
         {
             _logger.LogWarning("Unauthorized attempt to access Change Password without authentication. Redirecting to Login.");
@@ -53,7 +53,7 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult PermissionDenied()
     {
-        var token = Request.Cookies["zamzam_token"] ?? Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
+        var token = Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
         if (string.IsNullOrWhiteSpace(token))
         {
             return RedirectToAction("Login", "Account");
@@ -69,7 +69,6 @@ public class AccountController : Controller
     public IActionResult Logout()
     {
         _logger.LogInformation("User logged out.");
-        Response.Cookies.Delete("zamzam_token");
         Response.Cookies.Delete("rigidpro_token");
         Response.Cookies.Delete("token");
         Response.Cookies.Delete("userDisplayName");

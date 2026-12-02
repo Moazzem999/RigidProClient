@@ -80,7 +80,7 @@ $(function () {
     function getAuthToken() {
         let token = localStorage.getItem('token') || '';
         if (!token) {
-            const match = document.cookie.match(/(?:^|;\s*)(?:zamzam_token|rigidpro_token|token)=([^;]*)/);
+            const match = document.cookie.match(/(?:^|;\s*)(?:rigidpro_token|token)=([^;]*)/);
             if (match) token = decodeURIComponent(match[1]);
         }
         return token;

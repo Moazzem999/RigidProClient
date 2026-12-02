@@ -44,7 +44,7 @@ window.ZamZamPermissions = (function () {
     function getAuthToken() {
         let token = localStorage.getItem('token') || '';
         if (!token) {
-            token = getCookieValue('zamzam_token') || getCookieValue('rigidpro_token') || getCookieValue('token');
+            token = getCookieValue('rigidpro_token') || getCookieValue('token');
         }
         return token;
     }

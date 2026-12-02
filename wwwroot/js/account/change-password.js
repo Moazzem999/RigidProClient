@@ -43,7 +43,7 @@ $(function () {
             const cookies = document.cookie.split(';');
             for (const c of cookies) {
                 const [key, val] = c.trim().split('=');
-                if (key === 'zamzam_token' || key === 'rigidpro_token' || key === 'token') {
+                if (key === 'rigidpro_token' || key === 'token') {
                     token = decodeURIComponent(val || '');
                     break;
                 }
@@ -113,7 +113,6 @@ $(function () {
             localStorage.removeItem('userDisplayEmail');
             localStorage.removeItem('zamzam_role_permissions');
             document.cookie = 'token=; path=/; max-age=0';
-            document.cookie = 'zamzam_token=; path=/; max-age=0';
             document.cookie = 'rigidpro_token=; path=/; max-age=0';
             document.cookie = 'userDisplayName=; path=/; max-age=0';
             document.cookie = 'userDisplayEmail=; path=/; max-age=0';

@@ -52,7 +52,7 @@ public class MenuPermissionFilter : IActionFilter
         }
 
         var request = context.HttpContext.Request;
-        var token = request.Cookies["zamzam_token"] ?? request.Cookies["rigidpro_token"] ?? request.Cookies["token"];
+        var token = request.Cookies["rigidpro_token"] ?? request.Cookies["token"];
         if (string.IsNullOrWhiteSpace(token))
         {
             context.Result = new RedirectToActionResult("Login", "Account", null);
