@@ -1,0 +1,478 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "User Role Mappings - Settings";
+    var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+}
+
+<style>
+    .mappings-filter-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1.15rem 1.5rem;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+        margin-bottom: 1.5rem;
+    }
+
+    .mappings-search-box {
+        position: relative;
+        flex: 1 1 320px;
+    }
+
+    .mappings-search-box .search-icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.95rem;
+        pointer-events: none;
+    }
+
+    .mappings-search-box input {
+        padding-left: 2.5rem;
+        padding-right: 2rem;
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        font-size: 0.92rem;
+        color: #0f172a;
+        background-color: #ffffff;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .mappings-search-box input:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+        outline: none;
+    }
+
+    .mappings-search-clear {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        padding: 0;
+        display: none;
+    }
+
+    .mappings-search-clear:hover {
+        color: #ef4444;
+    }
+
+    .btn-search-action {
+        height: 42px;
+        padding: 0 1.25rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .btn-reset-action {
+        height: 42px;
+        padding: 0 1.15rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .mappings-table-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.02);
+        overflow: hidden;
+    }
+
+    .mappings-custom-table {
+        width: 100%;
+        margin-bottom: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .mappings-custom-table thead th {
+        background-color: #ffffff;
+        color: #64748b;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        padding: 1.05rem 1.25rem;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    .mappings-custom-table tbody td {
+        padding: 1rem 1.25rem;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem;
+        color: #334155;
+    }
+
+    .mappings-custom-table tbody tr:hover td {
+        background-color: #f8fafc;
+    }
+
+    .mappings-custom-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .mapping-id-pill {
+        font-family: 'SFMono-Regular', Consolas, monospace;
+        font-weight: 700;
+        color: #64748b;
+        font-size: 0.82rem;
+        background-color: #f1f5f9;
+        padding: 0.25rem 0.55rem;
+        border-radius: 6px;
+        display: inline-block;
+    }
+
+    .mappings-card-footer {
+        background-color: #ffffff;
+        border-top: 1px solid #f1f5f9;
+        padding: 1rem 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .filter-page-size-select {
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        font-size: 0.88rem;
+        color: #334155;
+        font-weight: 500;
+        background-color: #ffffff;
+        padding: 0 2rem 0 0.85rem;
+    }
+
+    .combo-wrapper {
+        position: relative;
+    }
+
+    .combo-dropdown {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+        max-height: 220px;
+        overflow-y: auto;
+        z-index: 1070;
+        display: none;
+        padding: 0.35rem;
+        list-style: none;
+        margin: 0;
+    }
+
+    .combo-dropdown.show {
+        display: block;
+    }
+
+    .combo-option {
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.88rem;
+        color: #1e293b;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .combo-option:hover, .combo-option.active {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+    }
+</style>
+
+<div class="mappings-page-wrapper" id="userRoleMappingsPageContainer" data-api-base-url="@apiBaseUrl">
+    <nav aria-label="breadcrumb" class="dash-breadcrumb">
+        <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span>Settings</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span class="current">User Role Mappings</span>
+    </nav>
+
+    <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="dashboard-title">User Role Mappings</h1>
+            <p class="dashboard-subtitle">Assign and manage system roles for registered user accounts.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-primary btn-sm align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm d-none" id="btnOpenCreateMappingModal">
+                <i class="bi bi-plus-lg"></i>
+                <span class="fw-semibold">Assign Role</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="mappings-filter-card">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <div class="mappings-search-box" style="max-width: 380px;">
+                    <i class="bi bi-search search-icon"></i>
+                    <input type="text" id="searchMappingInput" placeholder="Search by username, email, or role..." autocomplete="off" />
+                    <button type="button" class="mappings-search-clear" id="searchClearBtn" title="Clear search">
+                        <i class="bi bi-x-circle-fill"></i>
+                    </button>
+                </div>
+                <button type="button" class="btn btn-primary btn-search-action" id="btnSearchSubmit">
+                    <i class="bi bi-search"></i> Search
+                </button>
+                <button type="button" class="btn-reset-action d-none" id="btnResetFilters">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label for="filterPageSize" class="small text-muted fw-semibold mb-0">Rows:</label>
+                <select id="filterPageSize" class="filter-page-size-select">
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="mappings-table-card">
+        <div class="table-responsive">
+            <table class="mappings-custom-table" id="mappingsTable">
+                <thead>
+                    <tr>
+                        <th style="width: 90px;"># ID</th>
+                        <th>User</th>
+                        <th>Assigned Role</th>
+                        <th style="width: 140px;" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="mappingsTableBody"></tbody>
+            </table>
+
+            <div id="tableLoadingState" class="dash-table-state-box">
+                <div class="dash-state-icon-circle icon-loading">
+                    <div class="spinner-border text-primary" style="width: 2rem; height: 2rem;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <h3 class="dash-state-title">Fetching Mappings</h3>
+                <p class="dash-state-desc">Loading user role assignments from server...</p>
+            </div>
+
+            <div id="tableErrorState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-error"><i class="bi bi-exclamation-triangle-fill"></i></div>
+                <h3 class="dash-state-title">Unable to Load Mappings</h3>
+                <p class="dash-state-desc" id="errorMessageText">Failed to fetch data.</p>
+                <button type="button" class="btn btn-primary btn-sm px-4 py-2 rounded-3" id="btnRetryMappings">
+                    <i class="bi bi-arrow-repeat me-1"></i> Try Again
+                </button>
+            </div>
+
+            <div id="tableEmptyState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-empty"><i class="bi bi-person-badge"></i></div>
+                <h3 class="dash-state-title">No Mappings Found</h3>
+                <p class="dash-state-desc">No user role mappings are currently configured.</p>
+            </div>
+
+            <div id="tableNoResultsState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-empty"><i class="bi bi-search"></i></div>
+                <h3 class="dash-state-title">No Matching Mappings</h3>
+                <p class="dash-state-desc">No user role mappings match your search query.</p>
+            </div>
+        </div>
+
+        <div class="mappings-card-footer">
+            <span id="tableCountSummary" class="small text-muted">Showing 0 to 0 of 0 entries</span>
+            <nav id="mappingsPaginationNav" aria-label="Mappings pagination">
+                <ul class="pagination pagination-sm mb-0" id="mappingsPaginationUl"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- Create Mapping Modal -->
+<div class="modal fade" id="createMappingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="create-modal-icon-badge"><i class="bi bi-person-plus-fill"></i></div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark m-0">Assign Role to User</h5>
+                        <small class="text-muted">Map a user account to a system role</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="createMappingForm" novalidate>
+                <div class="modal-body p-4">
+                    <div class="alert alert-danger py-2 px-3 small rounded-3 d-none mb-3" id="createMappingAlert"></div>
+                    <div class="mb-3 combo-wrapper">
+                        <label for="createMappingUserSearch" class="form-label small fw-bold">User <span class="text-danger">*</span></label>
+                        <input type="hidden" id="createMappingUserId" />
+                        <input type="text" class="form-control rounded-3" id="createMappingUserSearch" placeholder="Search and select user..." autocomplete="off" />
+                        <ul class="combo-dropdown" id="createMappingUserDropdown"></ul>
+                    </div>
+                    <div class="mb-0 combo-wrapper">
+                        <label for="createMappingRoleSearch" class="form-label small fw-bold">Role <span class="text-danger">*</span></label>
+                        <input type="hidden" id="createMappingRoleId" />
+                        <input type="text" class="form-control rounded-3" id="createMappingRoleSearch" placeholder="Search and select role..." autocomplete="off" />
+                        <ul class="combo-dropdown" id="createMappingRoleDropdown"></ul>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top px-4 py-3 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4 py-2 d-inline-flex align-items-center gap-2" id="btnSubmitCreateMapping">
+                        <i class="bi bi-check-lg"></i>
+                        <span id="btnSubmitCreateText">Save Mapping</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Mapping Modal -->
+<div class="modal fade" id="editMappingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="create-modal-icon-badge" style="background: #eef2ff; color: #4f46e5;"><i class="bi bi-pencil-square"></i></div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark m-0">Update Role Mapping</h5>
+                        <small class="text-muted">Change user or assigned role</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="editMappingForm" novalidate>
+                <input type="hidden" id="editMappingId" />
+                <div class="modal-body p-4">
+                    <div class="alert alert-danger py-2 px-3 small rounded-3 d-none mb-3" id="editMappingAlert"></div>
+                    <div class="mb-3 combo-wrapper">
+                        <label for="editMappingUserSearch" class="form-label small fw-bold">User <span class="text-danger">*</span></label>
+                        <input type="hidden" id="editMappingUserId" />
+                        <input type="text" class="form-control rounded-3" id="editMappingUserSearch" placeholder="Search and select user..." autocomplete="off" />
+                        <ul class="combo-dropdown" id="editMappingUserDropdown"></ul>
+                    </div>
+                    <div class="mb-0 combo-wrapper">
+                        <label for="editMappingRoleSearch" class="form-label small fw-bold">Role <span class="text-danger">*</span></label>
+                        <input type="hidden" id="editMappingRoleId" />
+                        <input type="text" class="form-control rounded-3" id="editMappingRoleSearch" placeholder="Search and select role..." autocomplete="off" />
+                        <ul class="combo-dropdown" id="editMappingRoleDropdown"></ul>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top px-4 py-3 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4 py-2 d-inline-flex align-items-center gap-2" id="btnSubmitEditMapping">
+                        <i class="bi bi-check-lg"></i>
+                        <span id="btnSubmitEditText">Update Mapping</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Mapping Modal -->
+<div class="modal fade" id="viewMappingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom px-4 py-3 bg-light">
+                <h5 class="modal-title fw-bold text-dark m-0"><i class="bi bi-person-badge text-primary me-2"></i>Mapping Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <span class="small text-muted text-uppercase fw-bold d-block">Mapping ID</span>
+                    <span class="fw-bold text-dark" id="viewMappingId">#0</span>
+                </div>
+                <div class="mb-3">
+                    <span class="small text-muted text-uppercase fw-bold d-block">User</span>
+                    <span class="fw-bold text-dark" id="viewMappingUser">—</span>
+                </div>
+                <div>
+                    <span class="small text-muted text-uppercase fw-bold d-block">Assigned Role</span>
+                    <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill fw-semibold mt-1" id="viewMappingRole">—</span>
+                </div>
+            </div>
+            <div class="modal-footer border-top px-4 py-3 bg-light">
+                <button type="button" class="btn btn-secondary btn-sm rounded-3 px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Mapping Modal -->
+<div class="modal fade" id="deleteMappingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content modern-delete-modal-content border-0 p-4">
+            <button type="button" class="modal-close-bubble" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            <div class="text-center">
+                <div class="delete-icon-spotlight">
+                    <div class="delete-pulse-ring"></div>
+                    <div class="delete-pulse-ring-inner"></div>
+                    <div class="delete-icon-bubble"><i class="bi bi-trash3-fill"></i></div>
+                </div>
+                <h4 class="delete-modal-heading">Remove Role Mapping?</h4>
+                <p class="delete-modal-subtext">You are about to remove this user's role assignment.</p>
+                <div class="delete-target-preview-card">
+                    <div class="delete-target-info text-start w-100">
+                        <div class="delete-target-badge"><span id="deleteTargetId">#0</span></div>
+                        <div class="delete-target-title" id="deleteTargetUser">Loading...</div>
+                        <div class="delete-target-desc" id="deleteTargetRole">—</div>
+                    </div>
+                </div>
+                <div class="delete-warning-pill">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span>This action is permanent and cannot be undone</span>
+                </div>
+                <div class="delete-modal-actions">
+                    <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn-modal-delete" id="btnConfirmDeleteMapping">
+                        <i class="bi bi-trash3-fill"></i>
+                        <span id="btnConfirmDeleteText">Remove Mapping</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="dash-toast-container">
+    <div class="dash-toast" id="dashToast" role="alert" aria-live="assertive" aria-atomic="true">
+        <i class="bi bi-check-circle-fill dash-toast-icon"></i>
+        <span id="dashToastMessage">Action completed successfully.</span>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/settings/user-role-mappings.js" asp-append-version="true"></script>
+}
