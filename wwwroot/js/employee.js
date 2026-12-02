@@ -194,7 +194,7 @@ $(function () {
                                         <label for="editEmpEmail" class="form-label small fw-bold text-dark mb-1">
                                             Email Address <span class="text-danger">*</span>
                                         </label>
-                                        <input type="email" class="form-control form-control-sm rounded-3" id="editEmpEmail" placeholder="e.g. employee@zamzamtrims.com" required />
+                                        <input type="email" class="form-control form-control-sm rounded-3" id="editEmpEmail" placeholder="e.g. employee@rigidpro.com" required />
                                     </div>
                                     <div class="col-md-6">
                                         <label for="editEmpPresentAddress" class="form-label small fw-bold text-dark mb-1">
