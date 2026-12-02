@@ -254,8 +254,6 @@ $(function () {
     }
 
     function updateFilterResetVisibility() {
-        const hasFilter = Boolean(currentSearchTerm);
-        $btnResetFilters.toggleClass('d-none', !hasFilter);
         $searchClearBtn.toggle(Boolean($searchInput.val()));
     }
 
@@ -310,8 +308,25 @@ $(function () {
         });
     }
 
+    function getUserInitials(name) {
+        const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return '?';
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function getMappingUserName(m) {
+        return m.userFullName || m.fullName || m.name || m.userName || `User #${m.userId}`;
+    }
+
+    function getMappingUserEmail(m) {
+        return m.email || m.userEmail || '';
+    }
+
     function getMappingUserDisplay(m) {
-        return m.userName || m.userFullName || m.email || `User #${m.userId}`;
+        const name = getMappingUserName(m);
+        const email = getMappingUserEmail(m);
+        return email ? `${name} (${email})` : name;
     }
 
     function getMappingRoleDisplay(m) {
@@ -322,22 +337,24 @@ $(function () {
         $tableBody.empty();
         items.forEach(item => {
             const id = item.id ?? 0;
-            const userText = escapeHtml(getMappingUserDisplay(item));
+            const userName = getMappingUserName(item);
+            const userEmail = getMappingUserEmail(item);
+            const initials = escapeHtml(getUserInitials(userName));
             const roleText = escapeHtml(getMappingRoleDisplay(item));
 
             let actionHtml = `
-                <button type="button" class="dash-action-btn btn-view js-view-mapping" data-id="${id}" title="View Details">
+                <button type="button" class="btn-action-icon btn-action-view js-view-mapping" data-id="${id}" title="View Details">
                     <i class="bi bi-eye"></i>
                 </button>`;
             if (mappingPermissions.isModify) {
                 actionHtml += `
-                <button type="button" class="dash-action-btn btn-edit js-edit-mapping" data-id="${id}" title="Edit Mapping">
+                <button type="button" class="btn-action-icon btn-action-edit js-edit-mapping" data-id="${id}" title="Edit Mapping">
                     <i class="bi bi-pencil-square"></i>
                 </button>`;
             }
             if (mappingPermissions.isDelete) {
                 actionHtml += `
-                <button type="button" class="dash-action-btn btn-delete js-delete-mapping" data-id="${id}" title="Delete Mapping">
+                <button type="button" class="btn-action-icon btn-action-delete js-delete-mapping" data-id="${id}" title="Delete Mapping">
                     <i class="bi bi-trash3"></i>
                 </button>`;
             }
@@ -345,10 +362,18 @@ $(function () {
             $tableBody.append(`
                 <tr>
                     <td><span class="mapping-id-pill">#${id}</span></td>
-                    <td class="fw-semibold text-dark">${userText}</td>
-                    <td><span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill fw-semibold">${roleText}</span></td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="user-avatar-initials">${initials}</span>
+                            <div>
+                                <div class="fw-semibold text-dark" style="line-height: 1.25;">${escapeHtml(userName)}</div>
+                                ${userEmail ? `<div class="small text-muted" style="font-size: 0.78rem;">${escapeHtml(userEmail)}</div>` : ''}
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="role-pill-badge"><i class="bi bi-shield-lock-fill"></i> ${roleText}</span></td>
                     <td class="text-end">
-                        <div class="dash-action-btn-group justify-content-end">${actionHtml}</div>
+                        <div class="d-inline-flex align-items-center gap-2">${actionHtml}</div>
                     </td>
                 </tr>
             `);
@@ -361,22 +386,19 @@ $(function () {
 
     function renderPagination() {
         $paginationUl.empty();
-        if (currentTotalPages <= 1) {
-            $paginationNav.addClass('d-none');
-            return;
-        }
         $paginationNav.removeClass('d-none');
 
+        const totalPages = Math.max(1, currentTotalPages);
         const prevDisabled = currentPageNumber <= 1 ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${prevDisabled}"><button class="page-link" data-page="${currentPageNumber - 1}">&laquo;</button></li>`);
+        $paginationUl.append(`<li class="page-item ${prevDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber - 1}" ${prevDisabled ? 'disabled' : ''}><i class="bi bi-chevron-left"></i></button></li>`);
 
-        for (let p = 1; p <= currentTotalPages; p++) {
+        for (let p = 1; p <= totalPages; p++) {
             const active = p === currentPageNumber ? 'active' : '';
-            $paginationUl.append(`<li class="page-item ${active}"><button class="page-link" data-page="${p}">${p}</button></li>`);
+            $paginationUl.append(`<li class="page-item ${active}"><button type="button" class="page-link" data-page="${p}">${p}</button></li>`);
         }
 
-        const nextDisabled = currentPageNumber >= currentTotalPages ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${nextDisabled}"><button class="page-link" data-page="${currentPageNumber + 1}">&raquo;</button></li>`);
+        const nextDisabled = currentPageNumber >= totalPages ? 'disabled' : '';
+        $paginationUl.append(`<li class="page-item ${nextDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber + 1}" ${nextDisabled ? 'disabled' : ''}><i class="bi bi-chevron-right"></i></button></li>`);
     }
 
     $paginationUl.on('click', '.page-link', function () {
@@ -559,7 +581,7 @@ $(function () {
             },
             complete: function () {
                 $btnConfirmDelete.prop('disabled', false);
-                $btnConfirmDeleteText.text('Remove Mapping');
+                $btnConfirmDeleteText.text('Delete Mapping');
                 pendingDeleteMappingId = null;
             }
         });
