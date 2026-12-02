@@ -1,18 +1,19 @@
 /**
- * Rigid Pro Soft - Settings Roles Management (roles.js)
+ * RigidPro - Settings Roles Management (roles.js)
  * ------------------------------------------------------------------------
- * API Endpoints:
- *   GET    {ApiBaseUrl}/api/Role/GetAll?SearchTerm={term}&PageNumber={page}&PageSize={size}
- *   POST   {ApiBaseUrl}/api/Role
- *   PUT    {ApiBaseUrl}/api/Role
- *   DELETE {ApiBaseUrl}/api/Role/{id}
+ * Handles fetching, searching, pagination, and viewing system roles.
+ * API Endpoint:
+ *   GET {ApiBaseUrl}/api/Role/GetAll?SearchTerm={term}&PageNumber={page}&PageSize={size}
  */
 
 $(function () {
     'use strict';
 
+    // 1. Configuration & DOM Elements
     const $container = $('#rolesPageContainer');
     let apiBaseUrl = ($container.data('api-base-url') || 'https://localhost:7148').replace(/\/+$/, '');
+
+    // Mixed content safeguard
     if (window.location.protocol === 'https:' && apiBaseUrl.startsWith('http://localhost:')) {
         apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
     }
@@ -20,6 +21,7 @@ $(function () {
     const GET_ALL_URL = `${apiBaseUrl}/api/Role/GetAll`;
     const BASE_ROLE_URL = `${apiBaseUrl}/api/Role`;
 
+    // Table & States
     const $table = $('#rolesTable');
     const $tableBody = $('#rolesTableBody');
     const $emptyState = $('#tableEmptyState');
@@ -31,6 +33,7 @@ $(function () {
     const $paginationNav = $('#rolesPaginationNav');
     const $paginationUl = $('#rolesPaginationUl');
 
+    // Controls
     const $searchInput = $('#searchRoleInput');
     const $searchClearBtn = $('#searchClearBtn');
     const $btnSearchSubmit = $('#btnSearchSubmit');
@@ -38,10 +41,12 @@ $(function () {
     const $btnResetFilters = $('#btnResetFilters');
     const $btnRetry = $('#btnRetryRoles');
 
-    const createModalInstance = $('#createRoleModal').length ? new bootstrap.Modal($('#createRoleModal')[0]) : null;
-    const editModalInstance = $('#editRoleModal').length ? new bootstrap.Modal($('#editRoleModal')[0]) : null;
-    const viewModalInstance = $('#viewRoleModal').length ? new bootstrap.Modal($('#viewRoleModal')[0]) : null;
-    const deleteModalInstance = $('#deleteRoleModal').length ? new bootstrap.Modal($('#deleteRoleModal')[0]) : null;
+    // Modals & Toast
+    const $createModalEl = $('#createRoleModal');
+    let createModalInstance = null;
+    if ($createModalEl.length && typeof bootstrap !== 'undefined') {
+        createModalInstance = new bootstrap.Modal($createModalEl[0]);
+    }
 
     const $btnOpenCreate = $('#btnOpenCreateRoleModal');
     const $createForm = $('#createRoleForm');
@@ -51,6 +56,12 @@ $(function () {
     const $btnSubmitCreate = $('#btnSubmitCreateRole');
     const $btnSubmitCreateText = $('#btnSubmitCreateText');
 
+    const $editModalEl = $('#editRoleModal');
+    let editModalInstance = null;
+    if ($editModalEl.length && typeof bootstrap !== 'undefined') {
+        editModalInstance = new bootstrap.Modal($editModalEl[0]);
+    }
+
     const $editForm = $('#editRoleForm');
     const $editAlert = $('#editRoleAlert');
     const $editId = $('#editRoleId');
@@ -59,13 +70,29 @@ $(function () {
     const $btnSubmitEdit = $('#btnSubmitEditRole');
     const $btnSubmitEditText = $('#btnSubmitEditText');
 
+    const $viewModalEl = $('#viewRoleModal');
+    let viewModalInstance = null;
+    if ($viewModalEl.length && typeof bootstrap !== 'undefined') {
+        viewModalInstance = new bootstrap.Modal($viewModalEl[0]);
+    }
+
+    const $deleteModalEl = $('#deleteRoleModal');
+    let deleteModalInstance = null;
+    if ($deleteModalEl.length && typeof bootstrap !== 'undefined') {
+        deleteModalInstance = new bootstrap.Modal($deleteModalEl[0]);
+    }
+
     const $btnConfirmDelete = $('#btnConfirmDeleteRole');
     const $btnConfirmDeleteText = $('#btnConfirmDeleteText');
 
-    const $toast = $('#dashToast');
+    const $toastEl = $('#dashToast');
+    let toastInstance = null;
+    if ($toastEl.length && typeof bootstrap !== 'undefined') {
+        toastInstance = new bootstrap.Toast($toastEl[0], { delay: 3500 });
+    }
     const $toastMessage = $('#dashToastMessage');
-    let toastTimeout = null;
 
+    // State Variables
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
@@ -73,272 +100,481 @@ $(function () {
     let allFetchedRoles = [];
     let currentTotalCount = 0;
     let currentTotalPages = 1;
+    let hasPreviousPage = false;
+    let hasNextPage = false;
     let isFetching = false;
     let pendingDeleteRoleId = null;
-    let rolePermissions = { isInsert: false, isModify: false, isDelete: false };
+    let rolePermissions = {
+        isView: true,
+        isInsert: false,
+        isModify: false,
+        isDelete: false
+    };
 
-    function getAuthToken() {
-        let token = localStorage.getItem('token') || '';
-        if (!token) {
-            const match = document.cookie.match(/(?:^|;\s*)(?:rigidpro_token|token)=([^;]*)/);
-            if (match) token = decodeURIComponent(match[1]);
+    function applyRolePermissions() {
+        if (window.RigidProPermissions && typeof window.RigidProPermissions.toggleButtonVisibility === 'function') {
+            window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateRoleModal', rolePermissions.isInsert);
+        } else {
+            $btnOpenCreateRoleModalVisibility();
         }
-        return token;
+        $tableBody.find('.btn-edit-role').toggleClass('d-none', !rolePermissions.isModify);
+        $tableBody.find('.btn-delete-role').toggleClass('d-none', !rolePermissions.isDelete);
     }
 
-    function getAuthHeaders() {
-        const headers = { 'Accept': 'application/json' };
-        const token = getAuthToken();
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        return headers;
+    function $btnOpenCreateRoleModalVisibility() {
+        $btnOpenCreate.toggleClass('d-none', !rolePermissions.isInsert);
+        $btnOpenCreate.toggleClass('d-inline-flex', !!rolePermissions.isInsert);
+    }
+
+    // 2. Helper Utilities
+    function getAuthToken() {
+        let token = localStorage.getItem('token') || localStorage.getItem('rigidpro_token');
+        if (!token) {
+            const cookies = document.cookie ? document.cookie.split(';') : [];
+            for (const c of cookies) {
+                const [key, val] = c.trim().split('=');
+                if (key === 'rigidpro_token' || key === 'token') {
+                    token = decodeURIComponent(val || '');
+                    break;
+                }
+            }
+        }
+        return token;
     }
 
     function escapeHtml(text) {
         if (text === null || text === undefined) return '';
         return String(text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 
     function showToast(message, isSuccess = true) {
-        if (!$toast.length) return;
-        if (toastTimeout) clearTimeout(toastTimeout);
+        if (!toastInstance) return;
         $toastMessage.text(message);
-        $toast.find('.dash-toast-icon').attr('class', isSuccess ? 'bi bi-check-circle-fill text-success dash-toast-icon' : 'bi bi-exclamation-triangle-fill text-danger dash-toast-icon');
-        $toast.addClass('show');
-        toastTimeout = setTimeout(() => $toast.removeClass('show'), 3200);
+        const $icon = $toastEl.find('.dash-toast-icon');
+        if (isSuccess) {
+            $icon.attr('class', 'bi bi-check-circle-fill text-success fs-5 dash-toast-icon');
+        } else {
+            $icon.attr('class', 'bi bi-exclamation-triangle-fill text-danger fs-5 dash-toast-icon');
+        }
+        toastInstance.show();
     }
 
-    function resolvePermissions() {
-        if (!window.RigidProPermissions) return;
-        window.RigidProPermissions.resolvePagePermissions({
-            controller: 'Settings',
-            action: 'Roles',
-            apiBaseUrl: apiBaseUrl,
-            onChange: function (perms) {
-                rolePermissions = {
-                    isInsert: Boolean(perms && perms.isInsert),
-                    isModify: Boolean(perms && perms.isModify),
-                    isDelete: Boolean(perms && perms.isDelete)
-                };
-                window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateRoleModal', rolePermissions.isInsert);
-                if (allFetchedRoles.length > 0) renderTable(allFetchedRoles);
-            }
-        });
-    }
-
-    function setViewState(state, errMsg) {
-        $table.addClass('d-none');
+    function showState(state) {
         $loadingState.addClass('d-none');
         $emptyState.addClass('d-none');
         $noResultsState.addClass('d-none');
         $errorState.addClass('d-none');
-
-        if (state === 'loading') $loadingState.removeClass('d-none');
-        else if (state === 'table') $table.removeClass('d-none');
-        else if (state === 'empty') $emptyState.removeClass('d-none');
-        else if (state === 'no-results') $noResultsState.removeClass('d-none');
-        else if (state === 'error') {
-            $errorMessageText.text(errMsg || 'Unable to load roles.');
-            $errorState.removeClass('d-none');
-        }
-    }
-
-    function updateFilterResetVisibility() {
-        $searchClearBtn.toggle(Boolean($searchInput.val()));
-    }
-
-    function fetchRoles() {
-        if (isFetching) return;
-        isFetching = true;
-        setViewState('loading');
-        updateFilterResetVisibility();
-
-        const params = new URLSearchParams({
-            PageNumber: currentPageNumber,
-            PageSize: currentPageSize
-        });
-        if (currentSearchTerm) params.set('SearchTerm', currentSearchTerm);
-
-        $.ajax({
-            url: `${GET_ALL_URL}?${params.toString()}`,
-            type: 'GET',
-            dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false,
-            timeout: 15000,
-            success: function (res) {
-                isFetching = false;
-                if (res && res.succeeded === false) {
-                    setViewState('error', res.message || 'Failed to load roles.');
-                    return;
-                }
-
-                const data = res?.data ?? res;
-                const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
-                allFetchedRoles = items;
-                currentTotalCount = data?.totalCount ?? items.length;
-                currentTotalPages = data?.totalPages ?? Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
-
-                if (items.length === 0) {
-                    setViewState(currentSearchTerm ? 'no-results' : 'empty');
-                    $tableCountSummary.text('Showing 0 to 0 of 0 entries');
-                    $paginationUl.empty();
-                    return;
-                }
-
-                renderTable(items);
-                renderPagination();
-                setViewState('table');
-            },
-            error: function (xhr) {
-                isFetching = false;
-                if (xhr.status === 401) { window.location.href = '/Account/Login'; return; }
-                setViewState('error', xhr.responseJSON?.message || 'Unable to connect to the server.');
-            }
-        });
-    }
-
-    function renderTable(items) {
-        $tableBody.empty();
-        items.forEach(item => {
-            const id = item.id ?? 0;
-            const name = escapeHtml(item.name || '');
-            const descHtml = (item.description && item.description.trim())
-                ? escapeHtml(item.description.trim())
-                : '<span class="text-muted fst-italic">No description</span>';
-
-            let actionHtml = `
-                <button type="button" class="btn-action-icon btn-action-view js-view-role" data-id="${id}" title="View Details">
-                    <i class="bi bi-eye"></i>
-                </button>`;
-            if (rolePermissions.isModify) {
-                actionHtml += `
-                <button type="button" class="btn-action-icon btn-action-edit js-edit-role" data-id="${id}" title="Edit Role">
-                    <i class="bi bi-pencil-square"></i>
-                </button>`;
-            }
-            if (rolePermissions.isDelete) {
-                actionHtml += `
-                <button type="button" class="btn-action-icon btn-action-delete js-delete-role" data-id="${id}" title="Delete Role">
-                    <i class="bi bi-trash3"></i>
-                </button>`;
-            }
-
-            $tableBody.append(`
-                <tr>
-                    <td><span class="role-id-pill">#${id}</span></td>
-                    <td>
-                        <div class="role-name-badge">
-                            <span class="role-name-icon"><i class="bi bi-shield-lock-fill"></i></span>
-                            <span>${name}</span>
-                        </div>
-                    </td>
-                    <td class="text-secondary">${descHtml}</td>
-                    <td class="text-end">
-                        <div class="d-inline-flex align-items-center gap-2">${actionHtml}</div>
-                    </td>
-                </tr>
-            `);
-        });
-
-        const start = (currentPageNumber - 1) * currentPageSize + 1;
-        const end = Math.min(currentPageNumber * currentPageSize, currentTotalCount);
-        $tableCountSummary.text(`Showing ${start} to ${end} of ${currentTotalCount} entries`);
-    }
-
-    function renderPagination() {
-        $paginationUl.empty();
+        $table.removeClass('d-none');
         $paginationNav.removeClass('d-none');
 
-        const totalPages = Math.max(1, currentTotalPages);
-        const prevDisabled = currentPageNumber <= 1 ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${prevDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber - 1}" ${prevDisabled ? 'disabled' : ''}><i class="bi bi-chevron-left"></i></button></li>`);
+        switch (state) {
+            case 'loading':
+                $table.addClass('d-none');
+                $loadingState.removeClass('d-none');
+                break;
+            case 'empty':
+                $table.addClass('d-none');
+                $emptyState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
+            case 'no-results':
+                $table.addClass('d-none');
+                $noResultsState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
+            case 'error':
+                $table.addClass('d-none');
+                $errorState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
+            case 'normal':
+            default:
+                break;
+        }
+    }
 
-        for (let p = 1; p <= totalPages; p++) {
-            const active = p === currentPageNumber ? 'active' : '';
-            $paginationUl.append(`<li class="page-item ${active}"><button type="button" class="page-link" data-page="${p}">${p}</button></li>`);
+    // 3. Load Roles from API
+    function loadRoles() {
+        if (isFetching) return;
+        isFetching = true;
+
+        showState('loading');
+        $tableBody.empty();
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const nextDisabled = currentPageNumber >= totalPages ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${nextDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber + 1}" ${nextDisabled ? 'disabled' : ''}><i class="bi bi-chevron-right"></i></button></li>`);
+        const queryParams = {
+            PageNumber: currentPageNumber,
+            PageSize: currentPageSize
+        };
+
+        if (currentSearchTerm && currentSearchTerm.trim() !== '') {
+            queryParams.SearchTerm = currentSearchTerm.trim();
+        }
+
+        $.ajax({
+            url: GET_ALL_URL,
+            type: 'GET',
+            data: queryParams,
+            dataType: 'json',
+            headers: headers,
+            cache: false,
+            timeout: 15000,
+            success: function (response) {
+                if (response && response.succeeded !== false && response.data) {
+                    const dataObj = response.data;
+                    const items = Array.isArray(dataObj.items) ? dataObj.items : (Array.isArray(dataObj) ? dataObj : []);
+
+                    allFetchedRoles = items;
+                    currentTotalCount = dataObj.totalCount != null ? dataObj.totalCount : items.length;
+                    currentTotalPages = dataObj.totalPages != null ? dataObj.totalPages : Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    hasPreviousPage = dataObj.hasPreviousPage != null ? Boolean(dataObj.hasPreviousPage) : (currentPageNumber > 1);
+                    hasNextPage = dataObj.hasNextPage != null ? Boolean(dataObj.hasNextPage) : (currentPageNumber < currentTotalPages);
+
+                    if (items.length === 0) {
+                        showState(currentSearchTerm && currentSearchTerm.trim() !== '' ? 'no-results' : 'empty');
+                        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                        renderPaginationControls();
+                    } else {
+                        showState('normal');
+                        renderRolesTable(items);
+                        renderPaginationControls();
+                    }
+                } else if (Array.isArray(response)) {
+                    allFetchedRoles = response;
+                    currentTotalCount = response.length;
+                    currentTotalPages = Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    hasPreviousPage = currentPageNumber > 1;
+                    hasNextPage = currentPageNumber < currentTotalPages;
+
+                    if (response.length === 0) {
+                        showState(currentSearchTerm ? 'no-results' : 'empty');
+                        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                    } else {
+                        showState('normal');
+                        renderRolesTable(response);
+                        renderPaginationControls();
+                    }
+                } else {
+                    showState('empty');
+                    $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                }
+            },
+            error: function (xhr, status, error) {
+                console.error('[Roles] Load error:', status, error, xhr);
+                let msg = 'Failed to fetch roles from the server. Please verify your connection or API status.';
+                if (xhr.status === 401) {
+                    msg = 'Session expired or unauthorized. Please re-login to access roles.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                $errorMessageText.text(msg);
+                showState('error');
+            },
+            complete: function () {
+                isFetching = false;
+            }
+        });
     }
 
-    $paginationUl.on('click', '.page-link', function () {
+    // 4. Render Table Rows
+    function renderRolesTable(items) {
+        $tableBody.empty();
+
+        items.forEach(function (role) {
+            const safeName = escapeHtml(role.name || 'Unnamed Role');
+            const safeDesc = role.description ? escapeHtml(role.description) : '<span class="text-muted fst-italic">No description</span>';
+
+            const rowHtml = `
+                <tr data-id="${role.id}">
+                    <td>
+                        <span class="role-id-pill">#${role.id}</span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="role-icon-avatar">
+                                <i class="bi bi-shield-lock-fill"></i>
+                            </div>
+                            <div>
+                                <h6 class="role-name-text mb-0">${safeName}</h6>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${safeDesc}</td>
+                    <td class="text-end">
+                        <div class="roles-actions-group">
+                            <button type="button"
+                                    class="btn-action-icon btn-action-view btn-view-role"
+                                    data-id="${role.id}"
+                                    title="View Role Details">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn-action-icon btn-action-edit btn-edit-role ${rolePermissions.isModify ? '' : 'd-none'}"
+                                    data-id="${role.id}"
+                                    title="Update Role">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn-action-icon btn-action-delete btn-delete-role ${rolePermissions.isDelete ? '' : 'd-none'}"
+                                    data-id="${role.id}"
+                                    title="Delete Role">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            $tableBody.append(rowHtml);
+        });
+
+        // Summary text in footer
+        if (currentTotalCount === 0) {
+            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+        } else {
+            const fromCount = (currentPageNumber - 1) * currentPageSize + 1;
+            const toCount = Math.min(currentPageNumber * currentPageSize, currentTotalCount);
+            $tableCountSummary.text(`Showing ${fromCount} to ${toCount} of ${currentTotalCount} entries`);
+        }
+    }
+
+    // 5. Render Pagination Controls
+    function renderPaginationControls() {
+        $paginationUl.empty();
+
+        if (currentTotalCount === 0) {
+            $paginationNav.addClass('d-none');
+            return;
+        }
+
+        $paginationNav.removeClass('d-none');
+
+        const prevDisabled = !hasPreviousPage && currentPageNumber <= 1;
+        $paginationUl.append(`
+            <li class="page-item ${prevDisabled ? 'disabled' : ''}">
+                <button type="button" class="page-link" id="btnPagePrev" ${prevDisabled ? 'disabled' : ''} aria-label="Previous">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            </li>
+        `);
+
+        const maxButtons = 5;
+        let startPage = Math.max(1, currentPageNumber - Math.floor(maxButtons / 2));
+        let endPage = Math.min(currentTotalPages, startPage + maxButtons - 1);
+
+        if (endPage - startPage + 1 < maxButtons) {
+            startPage = Math.max(1, endPage - maxButtons + 1);
+        }
+
+        if (startPage > 1) {
+            $paginationUl.append(`
+                <li class="page-item"><button type="button" class="page-link page-num-btn" data-page="1">1</button></li>
+            `);
+            if (startPage > 2) {
+                $paginationUl.append(`<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`);
+            }
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+            const isActive = p === currentPageNumber;
+            $paginationUl.append(`
+                <li class="page-item ${isActive ? 'active' : ''}">
+                    <button type="button" class="page-link page-num-btn" data-page="${p}">${p}</button>
+                </li>
+            `);
+        }
+
+        if (endPage < currentTotalPages) {
+            if (endPage < currentTotalPages - 1) {
+                $paginationUl.append(`<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`);
+            }
+            $paginationUl.append(`
+                <li class="page-item"><button type="button" class="page-link page-num-btn" data-page="${currentTotalPages}">${currentTotalPages}</button></li>
+            `);
+        }
+
+        const nextDisabled = !hasNextPage && currentPageNumber >= currentTotalPages;
+        $paginationUl.append(`
+            <li class="page-item ${nextDisabled ? 'disabled' : ''}">
+                <button type="button" class="page-link" id="btnPageNext" ${nextDisabled ? 'disabled' : ''} aria-label="Next">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </li>
+        `);
+    }
+
+    // 6. Pagination Clicks
+    $(document).on('click', '.page-num-btn', function () {
         const page = parseInt($(this).data('page'), 10);
-        if (!page || page < 1 || page > currentTotalPages || page === currentPageNumber) return;
-        currentPageNumber = page;
-        fetchRoles();
+        if (page && page !== currentPageNumber) {
+            currentPageNumber = page;
+            loadRoles();
+        }
     });
 
-    function triggerSearch() {
-        currentSearchTerm = ($searchInput.val() || '').trim();
+    $(document).on('click', '#btnPagePrev', function () {
+        if (currentPageNumber > 1) {
+            currentPageNumber--;
+            loadRoles();
+        }
+    });
+
+    $(document).on('click', '#btnPageNext', function () {
+        if (currentPageNumber < currentTotalPages) {
+            currentPageNumber++;
+            loadRoles();
+        }
+    });
+
+    // 7. Search & Filter Handlers
+    function executeSearch() {
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        currentSearchTerm = $searchInput.val().trim();
         currentPageNumber = 1;
-        fetchRoles();
+        loadRoles();
     }
 
-    $btnSearchSubmit.on('click', triggerSearch);
+    $btnSearchSubmit.on('click', function () {
+        executeSearch();
+    });
+
     $searchInput.on('input', function () {
-        updateFilterResetVisibility();
-        clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(triggerSearch, 350);
+        const val = $(this).val().trim();
+        if (val.length > 0) {
+            $searchClearBtn.show();
+        } else {
+            $searchClearBtn.hide();
+        }
+
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(function () {
+            currentSearchTerm = val;
+            currentPageNumber = 1;
+            loadRoles();
+        }, 350);
     });
+
     $searchInput.on('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(searchDebounceTimer); triggerSearch(); }
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            executeSearch();
+        }
     });
+
     $searchClearBtn.on('click', function () {
         $searchInput.val('');
-        triggerSearch();
+        $(this).hide();
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        if (currentSearchTerm !== '') {
+            currentSearchTerm = '';
+            currentPageNumber = 1;
+            loadRoles();
+        }
     });
-    $btnResetFilters.on('click', function () {
-        $searchInput.val('');
-        currentSearchTerm = '';
-        currentPageNumber = 1;
-        fetchRoles();
-    });
+
     $pageSizeFilter.on('change', function () {
         currentPageSize = parseInt($(this).val(), 10) || 10;
         currentPageNumber = 1;
-        fetchRoles();
+        loadRoles();
     });
-    $btnRetry.on('click', fetchRoles);
 
-    // Create
+    $btnResetFilters.on('click', function () {
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        $searchInput.val('');
+        $searchClearBtn.hide();
+        currentSearchTerm = '';
+        currentPageSize = 10;
+        $pageSizeFilter.val('10');
+        currentPageNumber = 1;
+        loadRoles();
+    });
+
+    $btnRetry.on('click', function () {
+        loadRoles();
+    });
+
+    // 8. Create Role Handlers
     $btnOpenCreate.on('click', function () {
-        $createForm[0].reset();
         $createAlert.addClass('d-none').text('');
-        createModalInstance?.show();
+        $createName.val('');
+        $createDescription.val('');
+        if (createModalInstance) {
+            createModalInstance.show();
+            setTimeout(function () { $createName.trigger('focus'); }, 200);
+        }
     });
 
     $createForm.on('submit', function (e) {
         e.preventDefault();
-        const name = ($createName.val() || '').trim();
-        const description = ($createDescription.val() || '').trim();
+        $createAlert.addClass('d-none').text('');
+
+        const name = $createName.val().trim();
+        const description = $createDescription.val().trim();
+
         if (!name) {
-            $createAlert.removeClass('d-none').text('Role Name is required.');
+            $createAlert.removeClass('d-none').text('Please enter a role name.');
+            $createName.trigger('focus');
             return;
         }
-        $createAlert.addClass('d-none');
+
         $btnSubmitCreate.prop('disabled', true);
         $btnSubmitCreateText.text('Saving...');
+
+        const token = getAuthToken();
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const payload = {
+            id: 0,
+            name: name,
+            description: description
+        };
 
         $.ajax({
             url: BASE_ROLE_URL,
             type: 'POST',
-            contentType: 'application/json',
-            headers: getAuthHeaders(),
-            data: JSON.stringify({ name, description }),
+            data: JSON.stringify(payload),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
                 if (res && res.succeeded === false) {
                     $createAlert.removeClass('d-none').text(res.message || 'Failed to create role.');
                     return;
                 }
-                createModalInstance?.hide();
-                showToast(res?.message || 'Role created successfully.');
-                fetchRoles();
+                if (createModalInstance) {
+                    createModalInstance.hide();
+                }
+                const successMsg = (res && res.message) ? res.message : 'Role created successfully.';
+                showToast(successMsg, true);
+                currentPageNumber = 1;
+                loadRoles();
             },
             error: function (xhr) {
-                $createAlert.removeClass('d-none').text(xhr.responseJSON?.message || 'Failed to create role.');
+                let errorMsg = 'Failed to create role.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                    errorMsg = xhr.responseJSON.errors[firstKey][0] || errorMsg;
+                }
+                $createAlert.removeClass('d-none').text(errorMsg);
             },
             complete: function () {
                 $btnSubmitCreate.prop('disabled', false);
@@ -347,59 +583,84 @@ $(function () {
         });
     });
 
-    // View
-    $tableBody.on('click', '.js-view-role', function () {
-        const id = Number($(this).data('id'));
-        const item = allFetchedRoles.find(r => r.id === id);
-        if (!item) return;
-        $('#viewRoleId').text(`#${item.id}`);
-        $('#viewRoleName').text(item.name || '—');
-        $('#viewRoleDescription').text(item.description || 'No description provided.');
-        viewModalInstance?.show();
-    });
+    // 9. Update Role Handlers
+    $(document).on('click', '.btn-edit-role', function () {
+        const id = parseInt($(this).data('id'), 10);
+        const role = allFetchedRoles.find(function (r) { return r.id === id; });
+        if (!role) return;
 
-    // Edit
-    $tableBody.on('click', '.js-edit-role', function () {
-        const id = Number($(this).data('id'));
-        const item = allFetchedRoles.find(r => r.id === id);
-        if (!item) return;
         $editAlert.addClass('d-none').text('');
-        $editId.val(item.id);
-        $editName.val(item.name || '');
-        $editDescription.val(item.description || '');
-        editModalInstance?.show();
+        $editId.val(role.id);
+        $editName.val(role.name || '');
+        $editDescription.val(role.description || '');
+
+        if (editModalInstance) {
+            editModalInstance.show();
+            setTimeout(function () { $editName.trigger('focus'); }, 200);
+        }
     });
 
     $editForm.on('submit', function (e) {
         e.preventDefault();
-        const id = Number($editId.val());
-        const name = ($editName.val() || '').trim();
-        const description = ($editDescription.val() || '').trim();
+        $editAlert.addClass('d-none').text('');
+
+        const id = parseInt($editId.val(), 10);
+        const name = $editName.val().trim();
+        const description = $editDescription.val().trim();
+
         if (!name) {
-            $editAlert.removeClass('d-none').text('Role Name is required.');
+            $editAlert.removeClass('d-none').text('Please enter a role name.');
+            $editName.trigger('focus');
             return;
         }
-        $editAlert.addClass('d-none');
+
         $btnSubmitEdit.prop('disabled', true);
         $btnSubmitEditText.text('Updating...');
+
+        const token = getAuthToken();
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const payload = {
+            id: id,
+            name: name,
+            description: description
+        };
 
         $.ajax({
             url: BASE_ROLE_URL,
             type: 'PUT',
-            contentType: 'application/json',
-            headers: getAuthHeaders(),
-            data: JSON.stringify({ id, name, description }),
+            data: JSON.stringify(payload),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
                 if (res && res.succeeded === false) {
                     $editAlert.removeClass('d-none').text(res.message || 'Failed to update role.');
                     return;
                 }
-                editModalInstance?.hide();
-                showToast(res?.message || 'Role updated successfully.');
-                fetchRoles();
+                if (editModalInstance) {
+                    editModalInstance.hide();
+                }
+                const successMsg = (res && res.message) ? res.message : 'Role updated successfully.';
+                showToast(successMsg, true);
+                loadRoles();
             },
             error: function (xhr) {
-                $editAlert.removeClass('d-none').text(xhr.responseJSON?.message || 'Failed to update role.');
+                let errorMsg = 'Failed to update role.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                    errorMsg = xhr.responseJSON.errors[firstKey][0] || errorMsg;
+                }
+                $editAlert.removeClass('d-none').text(errorMsg);
             },
             complete: function () {
                 $btnSubmitEdit.prop('disabled', false);
@@ -408,38 +669,82 @@ $(function () {
         });
     });
 
-    // Delete
-    $tableBody.on('click', '.js-delete-role', function () {
-        const id = Number($(this).data('id'));
-        const item = allFetchedRoles.find(r => r.id === id);
-        if (!item) return;
+    // 10. View Role Modal Handler
+    $(document).on('click', '.btn-view-role', function () {
+        const id = parseInt($(this).data('id'), 10);
+        const role = allFetchedRoles.find(function (r) { return r.id === id; });
+        if (!role) return;
+
+        $('#viewRoleId').text(`#${role.id}`);
+        $('#viewRoleName').text(role.name || 'Unnamed Role');
+        $('#viewRoleDescription').text(role.description || 'No description provided');
+
+        if (viewModalInstance) {
+            viewModalInstance.show();
+        }
+    });
+
+    // 9. Delete Role Handlers
+    $(document).on('click', '.btn-delete-role', function () {
+        const id = parseInt($(this).data('id'), 10);
+        const role = allFetchedRoles.find(function (r) { return r.id === id; });
+        if (!role) return;
+
         pendingDeleteRoleId = id;
-        $('#deleteTargetId').text(`#${item.id}`);
-        $('#deleteTargetName').text(item.name || 'Role');
-        $('#deleteTargetDesc').text(item.description || '—');
-        deleteModalInstance?.show();
+        $('#deleteRoleTargetName').text(role.name || 'Unnamed Role');
+        $('#deleteRoleTargetId').text(`#${role.id}`);
+
+        if (deleteModalInstance) {
+            deleteModalInstance.show();
+        }
     });
 
     $btnConfirmDelete.on('click', function () {
         if (!pendingDeleteRoleId) return;
+
         $btnConfirmDelete.prop('disabled', true);
         $btnConfirmDeleteText.text('Deleting...');
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
 
         $.ajax({
             url: `${BASE_ROLE_URL}/${pendingDeleteRoleId}`,
             type: 'DELETE',
-            headers: getAuthHeaders(),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
+                if (deleteModalInstance) {
+                    deleteModalInstance.hide();
+                }
+
                 if (res && res.succeeded === false) {
                     showToast(res.message || 'Failed to delete role.', false);
                     return;
                 }
-                deleteModalInstance?.hide();
-                showToast(res?.message || 'Role deleted successfully.');
-                fetchRoles();
+
+                const successMsg = (res && res.message) ? res.message : 'Role deleted successfully.';
+                showToast(successMsg, true);
+
+                if (allFetchedRoles.length === 1 && currentPageNumber > 1) {
+                    currentPageNumber--;
+                }
+                loadRoles();
             },
             error: function (xhr) {
-                showToast(xhr.responseJSON?.message || 'Failed to delete role.', false);
+                if (deleteModalInstance) {
+                    deleteModalInstance.hide();
+                }
+                let errorMsg = 'Failed to delete role.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                }
+                showToast(errorMsg, false);
             },
             complete: function () {
                 $btnConfirmDelete.prop('disabled', false);
@@ -449,6 +754,20 @@ $(function () {
         });
     });
 
-    resolvePermissions();
-    fetchRoles();
+    // Initial Load & Permission Resolution
+    if (window.RigidProPermissions && typeof window.RigidProPermissions.resolvePagePermissions === 'function') {
+        window.RigidProPermissions.resolvePagePermissions({
+            controller: 'Settings',
+            action: 'Roles',
+            apiBaseUrl: apiBaseUrl,
+            onChange: function (perms) {
+                rolePermissions = perms || rolePermissions;
+                applyRolePermissions();
+            }
+        });
+    } else {
+        applyRolePermissions();
+    }
+
+    loadRoles();
 });
