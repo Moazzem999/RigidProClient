@@ -63,6 +63,7 @@ $(function () {
     const $createIcon = $('#createIcon');
     const $createIconPreview = $('#createIconPreview');
     const $createSort = $('#createSort');
+    const $createRemarks = $('#createRemarks');
     const $btnSubmitCreate = $('#btnSubmitCreateSecManu');
     const $btnSubmitCreateText = $('#btnSubmitCreateText');
 
@@ -85,6 +86,7 @@ $(function () {
     const $editIcon = $('#editIcon');
     const $editIconPreview = $('#editIconPreview');
     const $editSort = $('#editSort');
+    const $editRemarks = $('#editRemarks');
     const $btnSubmitEdit = $('#btnSubmitEditSecManu');
     const $btnSubmitEditText = $('#btnSubmitEditText');
 
@@ -342,6 +344,10 @@ $(function () {
             routeHtml = `<span class="secmanu-route-pill">${controller || '-'}/${action || '-'}</span>`;
         }
 
+        const remarksHtml = item.remarks
+            ? `<span class="text-secondary">${escapeHtml(item.remarks)}</span>`
+            : '<span class="text-muted">-</span>';
+
         const sortVal = item.sort != null ? escapeHtml(item.sort) : '-';
 
         const rowClasses = [];
@@ -390,6 +396,7 @@ $(function () {
                 </td>
                 <td>${parentHtml}</td>
                 <td>${routeHtml}</td>
+                <td>${remarksHtml}</td>
                 <td class="text-center fw-semibold">${sortVal}</td>
                 <td class="text-end">
                     <div class="secmanu-actions-group">
@@ -663,6 +670,7 @@ $(function () {
         $('#viewSecManuController').text(item.controllerName || '-');
         $('#viewSecManuAction').text(item.actionName || '-');
         $('#viewSecManuIcon').html(item.icon ? `<i class="${sanitizeIconClass(item.icon)} me-1"></i> <code>${escapeHtml(item.icon)}</code>` : '-');
+        $('#viewSecManuRemarks').text(item.remarks || '-');
         $('#viewSecManuSort').text(item.sort != null ? item.sort : '-');
         $('#viewSecManuStatus').html(
             item.status === 1
@@ -913,6 +921,7 @@ $(function () {
         $createIcon.val('');
         $createIconPreview.html('<i class="bi bi-menu-button-wide"></i>');
         $createSort.val('1');
+        $createRemarks.val('');
 
         loadParentMenus(function () {
             createParentCombo.refreshIfOpen();
@@ -945,6 +954,7 @@ $(function () {
             manuName: manuName,
             controllerName: opts.$controller.val().trim(),
             actionName: opts.$action.val().trim(),
+            remarks: opts.$remarks.val().trim(),
             icon: opts.$icon.val().trim(),
             sort: sortVal
         };
@@ -1014,6 +1024,7 @@ $(function () {
             $action: $createActionName,
             $icon: $createIcon,
             $sort: $createSort,
+            $remarks: $createRemarks,
             $btn: $btnSubmitCreate,
             $btnText: $btnSubmitCreateText,
             loadingText: 'Saving...',
@@ -1038,6 +1049,7 @@ $(function () {
         $editIcon.val(item.icon || '');
         $editIconPreview.html(`<i class="${sanitizeIconClass(item.icon)}"></i>`);
         $editSort.val(item.sort != null ? item.sort : 0);
+        $editRemarks.val(item.remarks || '');
 
         loadParentMenus(function () {
             editParentCombo.refreshIfOpen();
@@ -1065,6 +1077,7 @@ $(function () {
             $action: $editActionName,
             $icon: $editIcon,
             $sort: $editSort,
+            $remarks: $editRemarks,
             $btn: $btnSubmitEdit,
             $btnText: $btnSubmitEditText,
             loadingText: 'Updating...',
