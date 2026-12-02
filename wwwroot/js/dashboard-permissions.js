@@ -25,14 +25,14 @@ window.ZamZamPermissions = (function () {
     }
 
     function getSidebarMenusJson() {
-        const single = getCookieValue('zamzam_sidebar_menus');
+        const single = getCookieValue('rigidpro_sidebar_menus');
         if (single) return single;
 
-        const count = parseInt(getRawCookieValue('zamzam_sidebar_menus_count'), 10);
+        const count = parseInt(getRawCookieValue('rigidpro_sidebar_menus_count'), 10);
         if (!isNaN(count) && count > 0) {
             let combined = '';
             for (let i = 0; i < count; i++) {
-                const chunk = getRawCookieValue(`zamzam_sidebar_menus_${i}`);
+                const chunk = getRawCookieValue(`rigidpro_sidebar_menus_${i}`);
                 if (!chunk) return '';
                 combined += chunk;
             }
@@ -127,7 +127,7 @@ window.ZamZamPermissions = (function () {
         }
 
         try {
-            const rawPerms = localStorage.getItem('zamzam_role_permissions');
+            const rawPerms = localStorage.getItem('rigidpro_role_permissions');
             if (rawPerms) {
                 const match = findMatch(JSON.parse(rawPerms));
                 if (match) {

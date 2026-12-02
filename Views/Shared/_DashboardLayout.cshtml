@@ -453,15 +453,15 @@
                 localStorage.removeItem('user');
                 localStorage.removeItem('userDisplayName');
                 localStorage.removeItem('userDisplayEmail');
-                localStorage.removeItem('zamzam_role_permissions');
+                localStorage.removeItem('rigidpro_role_permissions');
                 document.cookie = "token=; path=/; max-age=0";
                 document.cookie = "rigidpro_token=; path=/; max-age=0";
                 document.cookie = "userDisplayName=; path=/; max-age=0";
                 document.cookie = "userDisplayEmail=; path=/; max-age=0";
-                document.cookie = "zamzam_sidebar_menus=; path=/; max-age=0";
-                document.cookie = "zamzam_sidebar_menus_count=; path=/; max-age=0";
+                document.cookie = "rigidpro_sidebar_menus=; path=/; max-age=0";
+                document.cookie = "rigidpro_sidebar_menus_count=; path=/; max-age=0";
                 for (let i = 0; i < 20; i++) {
-                    document.cookie = `zamzam_sidebar_menus_${i}=; path=/; max-age=0`;
+                    document.cookie = `rigidpro_sidebar_menus_${i}=; path=/; max-age=0`;
                 }
             } catch (e) {}
             window.location.href = '/Account/Logout';

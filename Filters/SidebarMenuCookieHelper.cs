@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Http;
 namespace RigidProClient.Filters;
 
 /// <summary>
-/// Reads and clears the 'zamzam_sidebar_menus' cookie, supporting both single-cookie
-/// storage and chunked cookies ('zamzam_sidebar_menus_0..N') when the payload exceeds 4 KB.
+/// Reads and clears the 'rigidpro_sidebar_menus' cookie, supporting both single-cookie
+/// storage and chunked cookies ('rigidpro_sidebar_menus_0..N') when the payload exceeds 4 KB.
 /// </summary>
 public static class SidebarMenuCookieHelper
 {
-    public const string CookieName = "zamzam_sidebar_menus";
-    public const string ChunkCountCookieName = "zamzam_sidebar_menus_count";
+    public const string CookieName = "rigidpro_sidebar_menus";
+    public const string ChunkCountCookieName = "rigidpro_sidebar_menus_count";
     public const int MaxChunkClearCount = 20;
 
     public static bool TryGetSidebarMenusJson(IRequestCookieCollection cookies, out string decodedJson)

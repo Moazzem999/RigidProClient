@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace RigidProClient.Filters;
 
 /// <summary>
-/// Enforces view permissions stored in the 'zamzam_sidebar_menus' cookie
+/// Enforces view permissions stored in the 'rigidpro_sidebar_menus' cookie
 /// so users cannot access unpermitted submenus directly via URL.
 /// </summary>
 public class MenuPermissionFilter : IActionFilter

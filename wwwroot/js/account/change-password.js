@@ -111,7 +111,7 @@ $(function () {
             localStorage.removeItem('user');
             localStorage.removeItem('userDisplayName');
             localStorage.removeItem('userDisplayEmail');
-            localStorage.removeItem('zamzam_role_permissions');
+            localStorage.removeItem('rigidpro_role_permissions');
             document.cookie = 'token=; path=/; max-age=0';
             document.cookie = 'rigidpro_token=; path=/; max-age=0';
             document.cookie = 'userDisplayName=; path=/; max-age=0';

@@ -67,10 +67,10 @@ $(function () {
     }
 
     function clearSidebarMenuCookies() {
-        document.cookie = 'zamzam_sidebar_menus=; path=/; max-age=0; SameSite=Lax';
-        document.cookie = 'zamzam_sidebar_menus_count=; path=/; max-age=0; SameSite=Lax';
+        document.cookie = 'rigidpro_sidebar_menus=; path=/; max-age=0; SameSite=Lax';
+        document.cookie = 'rigidpro_sidebar_menus_count=; path=/; max-age=0; SameSite=Lax';
         for (let i = 0; i < 20; i++) {
-            document.cookie = `zamzam_sidebar_menus_${i}=; path=/; max-age=0; SameSite=Lax`;
+            document.cookie = `rigidpro_sidebar_menus_${i}=; path=/; max-age=0; SameSite=Lax`;
         }
     }
 
@@ -80,15 +80,15 @@ $(function () {
         const chunkSize = 3500;
 
         if (encoded.length <= chunkSize) {
-            document.cookie = `zamzam_sidebar_menus=${encoded}; path=/; max-age=${expiresIn}; SameSite=Lax`;
+            document.cookie = `rigidpro_sidebar_menus=${encoded}; path=/; max-age=${expiresIn}; SameSite=Lax`;
             return;
         }
 
         const totalChunks = Math.ceil(encoded.length / chunkSize);
-        document.cookie = `zamzam_sidebar_menus_count=${totalChunks}; path=/; max-age=${expiresIn}; SameSite=Lax`;
+        document.cookie = `rigidpro_sidebar_menus_count=${totalChunks}; path=/; max-age=${expiresIn}; SameSite=Lax`;
         for (let i = 0; i < totalChunks; i++) {
             const chunk = encoded.slice(i * chunkSize, (i + 1) * chunkSize);
-            document.cookie = `zamzam_sidebar_menus_${i}=${chunk}; path=/; max-age=${expiresIn}; SameSite=Lax`;
+            document.cookie = `rigidpro_sidebar_menus_${i}=${chunk}; path=/; max-age=${expiresIn}; SameSite=Lax`;
         }
     }
 
@@ -160,7 +160,7 @@ $(function () {
                 });
 
                 try {
-                    localStorage.setItem('zamzam_role_permissions', JSON.stringify(enrichedPerms));
+                    localStorage.setItem('rigidpro_role_permissions', JSON.stringify(enrichedPerms));
                 } catch (storageEx) {
                     console.warn('LocalStorage permissions error:', storageEx);
                 }
