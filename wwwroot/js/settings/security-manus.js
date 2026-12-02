@@ -135,8 +135,8 @@ $(function () {
     }
 
     function resolvePermissions() {
-        if (!window.ZamZamPermissions) return;
-        window.ZamZamPermissions.resolvePagePermissions({
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
             controller: 'Settings',
             action: 'SecurityManus',
             apiBaseUrl: apiBaseUrl,
@@ -146,7 +146,7 @@ $(function () {
                     isModify: Boolean(perms && perms.isModify),
                     isDelete: Boolean(perms && perms.isDelete)
                 };
-                window.ZamZamPermissions.toggleButtonVisibility('#btnOpenCreateSecManuModal', menuPermissions.isInsert);
+                window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateSecManuModal', menuPermissions.isInsert);
                 if (allFetchedItems.length > 0) renderTable(allFetchedItems);
             }
         });

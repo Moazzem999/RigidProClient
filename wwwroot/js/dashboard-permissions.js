@@ -3,7 +3,7 @@
  * Resolves IsView, IsInsert, IsModify, IsDelete for the current page
  * from cached permissions and live SecurityRolePermission API.
  */
-window.ZamZamPermissions = (function () {
+window.RigidProPermissions = (function () {
     'use strict';
 
     function getRawCookieValue(name) {

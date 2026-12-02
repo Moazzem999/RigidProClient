@@ -110,8 +110,8 @@ $(function () {
     }
 
     function resolvePermissions() {
-        if (!window.ZamZamPermissions) return;
-        window.ZamZamPermissions.resolvePagePermissions({
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
             controller: 'Settings',
             action: 'Roles',
             apiBaseUrl: apiBaseUrl,
@@ -121,7 +121,7 @@ $(function () {
                     isModify: Boolean(perms && perms.isModify),
                     isDelete: Boolean(perms && perms.isDelete)
                 };
-                window.ZamZamPermissions.toggleButtonVisibility('#btnOpenCreateRoleModal', rolePermissions.isInsert);
+                window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateRoleModal', rolePermissions.isInsert);
                 if (allFetchedRoles.length > 0) renderTable(allFetchedRoles);
             }
         });

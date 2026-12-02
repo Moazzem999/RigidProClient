@@ -100,8 +100,8 @@ $(function () {
     }
 
     function resolvePagePermissions() {
-        if (!window.ZamZamPermissions) return;
-        window.ZamZamPermissions.resolvePagePermissions({
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
             controller: 'Settings',
             action: 'RolePermissions',
             apiBaseUrl: apiBaseUrl,

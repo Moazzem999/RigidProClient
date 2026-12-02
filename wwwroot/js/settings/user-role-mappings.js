@@ -125,8 +125,8 @@ $(function () {
     }
 
     function resolvePermissions() {
-        if (!window.ZamZamPermissions) return;
-        window.ZamZamPermissions.resolvePagePermissions({
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
             controller: 'Settings',
             action: 'UserRoleMappings',
             apiBaseUrl: apiBaseUrl,
@@ -136,7 +136,7 @@ $(function () {
                     isModify: Boolean(perms && perms.isModify),
                     isDelete: Boolean(perms && perms.isDelete)
                 };
-                window.ZamZamPermissions.toggleButtonVisibility('#btnOpenCreateMappingModal', mappingPermissions.isInsert);
+                window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateMappingModal', mappingPermissions.isInsert);
                 if (allFetchedMappings.length > 0) renderTable(allFetchedMappings);
             }
         });
