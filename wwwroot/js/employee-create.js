@@ -1,5 +1,5 @@
 /**
- * Rigid Pro Soft - Employee Creation (employee-create.js)
+ * RigidPro - Employee Creation (employee-create.js)
  * ------------------------------------------------------------------
  * Handles employee creation form validation, file previews, and multipart/form-data POST to:
  * {ApiBaseUrl}/api/Employees
@@ -24,6 +24,34 @@ $(function () {
     const $submitBtn = $('#btnSubmitEmployee');
     const $submitBtnText = $('#btnSubmitText');
     const $alertBox = $('#createAlertBox');
+    let createPermissions = {
+        isInsert: false,
+        isModify: false,
+        isDelete: false
+    };
+
+    function applyCreateButtonPermission() {
+        if (window.RigidProPermissions) {
+            window.RigidProPermissions.toggleButtonVisibility('#btnSubmitEmployee', createPermissions.isInsert);
+        }
+    }
+
+    function resolveCreatePermissions() {
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
+            controller: 'Employee',
+            action: 'Create',
+            apiBaseUrl: apiBaseUrl,
+            onChange: function (perms) {
+                createPermissions = {
+                    isInsert: Boolean(perms && perms.isInsert),
+                    isModify: Boolean(perms && perms.isModify),
+                    isDelete: Boolean(perms && perms.isDelete)
+                };
+                applyCreateButtonPermission();
+            }
+        });
+    }
 
     // Input fields
     const $name = $('#empName');
@@ -71,7 +99,7 @@ $(function () {
 
     // 2. Helper Functions
     function getAuthToken() {
-        let token = localStorage.getItem('token') || '';
+        let token = localStorage.getItem('token') || localStorage.getItem('rigidpro_token') || '';
         if (!token) {
             const cookies = document.cookie.split(';');
             for (let c of cookies) {
@@ -281,6 +309,10 @@ $(function () {
     // 6. Form Submission & API Integration
     $form.on('submit', function (e) {
         e.preventDefault();
+        if (!createPermissions.isInsert) {
+            showAlert('danger', 'Permission Denied', 'You do not have permission to create employees.');
+            return;
+        }
         hideAlert();
 
         // Basic Client-side Validation
@@ -480,4 +512,6 @@ $(function () {
         $sameAsPresentCheck.prop('checked', false);
         $permanentAddress.prop('readonly', false).removeClass('bg-light');
     });
+
+    resolveCreatePermissions();
 });

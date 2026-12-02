@@ -298,9 +298,9 @@
         color: #ef4444;
     }
 
-    /* Pagination */
+    /* Pagination matching modern entries design */
     .history-pagination-wrap {
-        padding: 0.75rem 1rem;
+        padding: 1rem 1.5rem;
         border-top: 1px solid #f1f5f9;
         background: #ffffff;
         display: flex;
@@ -308,6 +308,20 @@
         justify-content: space-between;
         gap: 0.75rem;
         flex-wrap: wrap;
+        position: relative;
+        z-index: 10;
+    }
+    .history-pagination-wrap .table-count-text {
+        font-size: 0.86rem;
+        color: #64748b;
+        font-weight: 400;
+        letter-spacing: -0.01em;
+    }
+    .dash-toast-container {
+        pointer-events: none !important;
+    }
+    .dash-toast.show {
+        pointer-events: auto !important;
     }
     .spin-animation {
         animation: spin 0.8s linear infinite;
@@ -673,8 +687,8 @@
 
         <!-- Pagination Controls -->
         <div class="history-pagination-wrap" id="historyPaginationWrap">
-            <div class="small text-muted" id="historyCountSummary">
-                Showing 0 to 0 of 0 logs
+            <div>
+                <span class="table-count-text" id="historyCountSummary">Showing 0 to 0 of 0 entries</span>
             </div>
             <nav aria-label="Location history pagination">
                 <ul class="pagination-custom mb-0" id="historyPaginationUl">

@@ -1,5 +1,5 @@
 /**
- * Rigid Pro Soft - Employee Management (employee.js)
+ * RigidPro - Employee Management (employee.js)
  * -------------------------------------------------------------
  * Populates and manages the Employee directory using:
  * {ApiBaseUrl}/api/Employees/GetAll?SearchTerm={term}&PageNumber={page}&PageSize={size}
@@ -359,6 +359,38 @@ $(function () {
     let currentEmployeesList = [];
     let isFetching = false;
     let searchDebounceTimer = null;
+    let employeePermissions = {
+        isInsert: false,
+        isModify: false,
+        isDelete: false
+    };
+
+    function applyActionPermissions() {
+        if (window.RigidProPermissions) {
+            window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateEmployee', employeePermissions.isInsert);
+            window.RigidProPermissions.toggleButtonVisibility('#btnEmptyAddEmployee', employeePermissions.isInsert);
+        }
+    }
+
+    function resolveEmployeePermissions() {
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
+            controller: 'Employee',
+            action: 'List',
+            apiBaseUrl: apiBaseUrl,
+            onChange: function (perms) {
+                employeePermissions = {
+                    isInsert: Boolean(perms && perms.isInsert),
+                    isModify: Boolean(perms && perms.isModify),
+                    isDelete: Boolean(perms && perms.isDelete)
+                };
+                applyActionPermissions();
+                if (currentEmployeesList.length > 0) {
+                    renderEmployeeTable(currentEmployeesList);
+                }
+            }
+        });
+    }
 
     // 3. Helper Functions
     function escapeHtml(text) {
@@ -419,7 +451,7 @@ $(function () {
     }
 
     function getAuthToken() {
-        let token = localStorage.getItem('token') || '';
+        let token = localStorage.getItem('token') || localStorage.getItem('rigidpro_token') || '';
         if (!token) {
             const cookies = document.cookie.split(';');
             for (let c of cookies) {
@@ -605,7 +637,7 @@ $(function () {
             } else {
                 showState('empty');
             }
-            $tableCountSummary.text('Showing 0 of 0 employees');
+            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
             return;
         }
 
@@ -672,12 +704,16 @@ $(function () {
                             <button type="button" class="dash-action-btn btn-view btn-view-employee" data-employee-id="${id}" title="View Employee Profile">
                                 <i class="bi bi-eye"></i>
                             </button>
+                            ${employeePermissions.isModify ? `
                             <button type="button" class="dash-action-btn btn-edit btn-edit-employee" data-employee-id="${id}" onclick="window.openEditEmployee('${id}'); if(window.event) window.event.stopPropagation();" title="Update Employee">
                                 <i class="bi bi-pencil-square" style="pointer-events: none;"></i>
                             </button>
+                            ` : ''}
+                            ${employeePermissions.isDelete ? `
                             <button type="button" class="dash-action-btn btn-delete btn-delete-employee text-danger" data-employee-id="${id}" onclick="window.confirmDeleteEmployee('${id}'); if(window.event) window.event.stopPropagation();" title="Delete Employee">
                                 <i class="bi bi-trash3" style="pointer-events: none;"></i>
                             </button>
+                            ` : ''}
                         </div>
                     </td>
                 </tr>
@@ -689,12 +725,12 @@ $(function () {
         // Update count summary
         const fromCount = (currentPageNumber - 1) * currentPageSize + 1;
         const toCount = Math.min(currentPageNumber * currentPageSize, currentTotalCount);
-        $tableCountSummary.text(`Showing ${fromCount} to ${toCount} of ${currentTotalCount} employee${currentTotalCount === 1 ? '' : 's'}`);
+        $tableCountSummary.text(`Showing ${fromCount} to ${toCount} of ${currentTotalCount} entries`);
     }
 
     // 7. Render Pagination Controls
     function renderPaginationControls() {
-        if (currentTotalPages <= 1 && currentTotalCount <= currentPageSize) {
+        if (currentTotalCount === 0) {
             $paginationNav.addClass('d-none');
             return;
         }
@@ -702,12 +738,12 @@ $(function () {
         $paginationNav.removeClass('d-none');
         let paginationHtml = '';
 
-        // Previous Button
+        // Previous Button (< icon only)
+        const prevDisabled = !hasPreviousPage && currentPageNumber <= 1 ? 'disabled' : '';
         paginationHtml += `
-            <li class="page-item ${!hasPreviousPage && currentPageNumber <= 1 ? 'disabled' : ''}">
-                <button type="button" class="page-link" data-page="${currentPageNumber - 1}" aria-label="Previous">
+            <li class="page-item ${prevDisabled}" data-action="prev" title="Previous page">
+                <button type="button" class="page-link" data-page="${currentPageNumber - 1}" ${prevDisabled ? 'disabled' : ''} aria-label="Previous">
                     <i class="bi bi-chevron-left"></i>
-                    <span class="d-none d-sm-inline ms-1">Prev</span>
                 </button>
             </li>
         `;
@@ -723,18 +759,19 @@ $(function () {
 
         if (startPage > 1) {
             paginationHtml += `
-                <li class="page-item">
+                <li class="page-item" data-page="1" title="Page 1">
                     <button type="button" class="page-link" data-page="1">1</button>
                 </li>
             `;
             if (startPage > 2) {
-                paginationHtml += `<li class="page-item disabled"><span class="page-link border-0">…</span></li>`;
+                paginationHtml += `<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`;
             }
         }
 
         for (let i = startPage; i <= endPage; i++) {
+            const isActive = i === currentPageNumber;
             paginationHtml += `
-                <li class="page-item ${i === currentPageNumber ? 'active' : ''}">
+                <li class="page-item ${isActive ? 'active' : ''}" data-page="${i}" title="Page ${i}">
                     <button type="button" class="page-link" data-page="${i}">${i}</button>
                 </li>
             `;
@@ -742,20 +779,20 @@ $(function () {
 
         if (endPage < currentTotalPages) {
             if (endPage < currentTotalPages - 1) {
-                paginationHtml += `<li class="page-item disabled"><span class="page-link border-0">…</span></li>`;
+                paginationHtml += `<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`;
             }
             paginationHtml += `
-                <li class="page-item">
+                <li class="page-item" data-page="${currentTotalPages}" title="Page ${currentTotalPages}">
                     <button type="button" class="page-link" data-page="${currentTotalPages}">${currentTotalPages}</button>
                 </li>
             `;
         }
 
-        // Next Button
+        // Next Button (> icon only)
+        const nextDisabled = !hasNextPage && currentPageNumber >= currentTotalPages ? 'disabled' : '';
         paginationHtml += `
-            <li class="page-item ${!hasNextPage && currentPageNumber >= currentTotalPages ? 'disabled' : ''}">
-                <button type="button" class="page-link" data-page="${currentPageNumber + 1}" aria-label="Next">
-                    <span class="d-none d-sm-inline me-1">Next</span>
+            <li class="page-item ${nextDisabled}" data-action="next" title="Next page">
+                <button type="button" class="page-link" data-page="${currentPageNumber + 1}" ${nextDisabled ? 'disabled' : ''} aria-label="Next">
                     <i class="bi bi-chevron-right"></i>
                 </button>
             </li>
@@ -855,6 +892,10 @@ $(function () {
 
     // 9. Delete Confirmation & API Call
     window.confirmDeleteEmployee = function (employeeId) {
+        if (!employeePermissions.isDelete) {
+            showToast('You do not have permission to delete employees.', 'bi bi-shield-exclamation text-warning');
+            return;
+        }
         ensureModalsInDom();
         pendingDeleteEmployeeId = employeeId;
 
@@ -897,6 +938,10 @@ $(function () {
     };
 
     function executeDeleteEmployee(id) {
+        if (!employeePermissions.isDelete) {
+            showToast('You do not have permission to delete employees.', 'bi bi-shield-exclamation text-warning');
+            return;
+        }
         const token = getAuthToken();
         const headers = {
             'Accept': 'application/json'
@@ -989,16 +1034,42 @@ $(function () {
         fetchEmployees(currentPageNumber);
     });
 
-    // Pagination button clicks (event delegation)
-    $paginationUl.on('click', '.page-link', function (e) {
+    function smoothScrollToEmployees() {
+        const $card = $('.dash-card');
+        const target = $card.length ? $card : $container;
+        if (target.length && target.offset()) {
+            const topPos = target.offset().top - 80;
+            if (Math.abs($(window).scrollTop() - topPos) > 150) {
+                $('html, body').stop(true, true).animate({ scrollTop: Math.max(0, topPos) }, 250);
+            }
+        }
+    }
+
+    // Pagination button clicks (event delegation on page-item and page-link)
+    $paginationUl.off('click').on('click', '.page-item:not(.disabled)', function (e) {
         e.preventDefault();
-        const requestedPage = parseInt($(this).data('page'), 10);
-        if (requestedPage && requestedPage !== currentPageNumber && requestedPage >= 1 && requestedPage <= currentTotalPages) {
-            fetchEmployees(requestedPage);
-            // Smooth scroll to top of table
-            $('html, body').animate({
-                scrollTop: $container.offset().top - 80
-            }, 200);
+        e.stopPropagation();
+
+        const $item = $(this);
+        const action = $item.data('action');
+        const page = $item.data('page') || $item.find('[data-page]').data('page');
+
+        if (action === 'prev') {
+            if (currentPageNumber > 1) {
+                fetchEmployees(currentPageNumber - 1);
+                smoothScrollToEmployees();
+            }
+        } else if (action === 'next') {
+            if (currentPageNumber < currentTotalPages) {
+                fetchEmployees(currentPageNumber + 1);
+                smoothScrollToEmployees();
+            }
+        } else if (page != null) {
+            const requestedPage = parseInt(page, 10);
+            if (requestedPage >= 1 && requestedPage <= currentTotalPages) {
+                fetchEmployees(requestedPage);
+                smoothScrollToEmployees();
+            }
         }
     });
 
@@ -1071,6 +1142,10 @@ $(function () {
 
     // 10. Open Edit Employee Modal
     window.openEditEmployee = function (employeeId) {
+        if (!employeePermissions.isModify) {
+            showToast('You do not have permission to update employees.', 'bi bi-shield-exclamation text-warning');
+            return;
+        }
         ensureModalsInDom();
 
         const emp = currentEmployeesList.find(e => String(e.id ?? e.Id ?? '') === String(employeeId)) || {};
@@ -1150,6 +1225,10 @@ $(function () {
 
     // Execute Update Employee (PUT multipart/form-data)
     function executeUpdateEmployee() {
+        if (!employeePermissions.isModify) {
+            showToast('You do not have permission to update employees.', 'bi bi-shield-exclamation text-warning');
+            return;
+        }
         const id = $('#editEmpId').val();
         const name = ($('#editEmpName').val() || '').trim();
         const fatherName = ($('#editEmpFatherName').val() || '').trim();
@@ -1304,19 +1383,6 @@ $(function () {
         fetchEmployees(currentPageNumber);
     });
 
-    // Pagination button clicks (event delegation)
-    $paginationUl.on('click', '.page-link', function (e) {
-        e.preventDefault();
-        const requestedPage = parseInt($(this).data('page'), 10);
-        if (requestedPage && requestedPage !== currentPageNumber && requestedPage >= 1 && requestedPage <= currentTotalPages) {
-            fetchEmployees(requestedPage);
-            // Smooth scroll to top of table
-            $('html, body').animate({
-                scrollTop: $container.offset().top - 80
-            }, 200);
-        }
-    });
-
     // Open detail modal clicks (delegation)
     $tableBody.on('click', '.btn-view-employee, .employee-avatar-wrapper', function (e) {
         e.preventDefault();
@@ -1373,5 +1439,6 @@ $(function () {
     });
 
     // 12. Initial API Call
+    resolveEmployeePermissions();
     fetchEmployees(1);
 });
