@@ -34,13 +34,30 @@ public class AccountController : Controller
     }
 
     [HttpGet]
+    public IActionResult PermissionDenied()
+    {
+        var token = Request.Cookies["zamzam_token"] ?? Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        Response.StatusCode = 403;
+        ViewBag.UserDisplayName = System.Net.WebUtility.UrlDecode(Request.Cookies["userDisplayName"] ?? "");
+        ViewBag.UserDisplayEmail = System.Net.WebUtility.UrlDecode(Request.Cookies["userDisplayEmail"] ?? "");
+        return View();
+    }
+
+    [HttpGet]
     public IActionResult Logout()
     {
         _logger.LogInformation("User logged out.");
+        Response.Cookies.Delete("zamzam_token");
         Response.Cookies.Delete("rigidpro_token");
         Response.Cookies.Delete("token");
         Response.Cookies.Delete("userDisplayName");
         Response.Cookies.Delete("userDisplayEmail");
+        RigidProClient.Filters.SidebarMenuCookieHelper.DeleteSidebarMenuCookies(Response.Cookies);
         return RedirectToAction("Login", "Account");
     }
 
