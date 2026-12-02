@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
             document.documentElement.setAttribute('data-bs-theme', newTheme);
             try {
-                localStorage.setItem('zamzam_theme', newTheme);
+                localStorage.setItem('rigidpro_theme', newTheme);
             } catch (e) {
                 console.warn('Unable to persist theme to localStorage', e);
             }
@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Initialize saved theme if available
     try {
-        const savedTheme = localStorage.getItem('zamzam_theme');
+        const savedTheme = localStorage.getItem('rigidpro_theme');
         if (savedTheme) {
             document.documentElement.setAttribute('data-bs-theme', savedTheme);
         }
