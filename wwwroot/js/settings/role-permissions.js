@@ -1,19 +1,21 @@
 /**
- * Rigid Pro Soft - Settings RolePermissions Management (role-permissions.js)
+ * RigidPro - Settings RolePermissions Management (role-permissions.js)
  * --------------------------------------------------------------------------------------
+ * Handles searching/selecting a role and loading its SecurityMenu permission matrix.
  * API Endpoints:
- *   GET  {ApiBaseUrl}/api/Role/GetAllRoles (fallback: /api/Role/GetAll)
- *   GET  {ApiBaseUrl}/api/SecurityManu/GetAllSecurityManus
- *   GET  {ApiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/{roleId}
- *   POST {ApiBaseUrl}/api/SecurityRolePermission
- *   PUT  {ApiBaseUrl}/api/SecurityRolePermission
+ *   GET {ApiBaseUrl}/api/Role/GetAllRoles (fallback: /api/Role/GetAll)
+ *   GET {ApiBaseUrl}/api/SecurityManu/GetAllSecurityManus
+ *   GET {ApiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/{roleId}
  */
 
 $(function () {
     'use strict';
 
+    // 1. Configuration & DOM Elements
     const $container = $('#rolePermissionsPageContainer');
     let apiBaseUrl = ($container.data('api-base-url') || 'https://localhost:7148').replace(/\/+$/, '');
+
+    // Mixed content safeguard
     if (window.location.protocol === 'https:' && apiBaseUrl.startsWith('http://localhost:')) {
         apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
     }
@@ -24,6 +26,8 @@ $(function () {
     const GET_PERMISSIONS_BY_ROLE_URL = `${apiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId`;
     const BASE_ROLE_PERMISSION_URL = `${apiBaseUrl}/api/SecurityRolePermission`;
 
+    // Role Combobox Elements
+    const $roleCombobox = $('#roleSearchCombobox');
     const $selectedRoleId = $('#selectedRoleId');
     const $roleSearchInput = $('#roleSearchInput');
     const $clearRoleSearchBtn = $('#clearRoleSearchBtn');
@@ -31,6 +35,7 @@ $(function () {
     const $selectedRoleBadgeWrap = $('#selectedRoleBadgeWrap');
     const $selectedRoleBadgeText = $('#selectedRoleBadgeText');
 
+    // Table & State Elements
     const $table = $('#rolePermissionsTable');
     const $tableBody = $('#rolePermissionsTableBody');
     const $selectRoleState = $('#tableSelectRoleState');
@@ -49,23 +54,39 @@ $(function () {
     const $selectAllWrap = $('#selectAllPermissionsWrap');
     const $chkSelectAll = $('#chkSelectAllPermissions');
 
-    const $toast = $('#dashToast');
+    const $toastEl = $('#dashToast');
+    let toastInstance = null;
+    if ($toastEl.length && typeof bootstrap !== 'undefined') {
+        toastInstance = new bootstrap.Toast($toastEl[0], { delay: 3500 });
+    }
     const $toastMessage = $('#dashToastMessage');
-    let toastTimeout = null;
 
+    // State
     let rolesList = [];
+    let filteredRoles = [];
+    let highlightedRoleIndex = -1;
     let currentRole = null;
     let hasExistingPermissions = false;
-    let pagePermissions = { isInsert: false, isModify: false };
-    let allMenus = [];
-    let currentPermsByMenuId = {};
     const expandedParentIds = new Set();
+    let pagePermissions = {
+        isView: true,
+        isInsert: false,
+        isModify: false,
+        isDelete: false
+    };
 
+    // 2. Helper Utilities
     function getAuthToken() {
-        let token = localStorage.getItem('token') || '';
+        let token = localStorage.getItem('token') || localStorage.getItem('rigidpro_token');
         if (!token) {
-            const match = document.cookie.match(/(?:^|;\s*)(?:rigidpro_token|token)=([^;]*)/);
-            if (match) token = decodeURIComponent(match[1]);
+            const cookies = document.cookie ? document.cookie.split(';') : [];
+            for (const c of cookies) {
+                const [key, val] = c.trim().split('=');
+                if (key === 'rigidpro_token' || key === 'token') {
+                    token = decodeURIComponent(val || '');
+                    break;
+                }
+            }
         }
         return token;
     }
@@ -73,15 +94,20 @@ $(function () {
     function getAuthHeaders() {
         const headers = { 'Accept': 'application/json' };
         const token = getAuthToken();
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
         return headers;
     }
 
     function escapeHtml(text) {
         if (text === null || text === undefined) return '';
         return String(text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 
     function sanitizeIconClass(iconClass) {
@@ -91,338 +117,664 @@ $(function () {
     }
 
     function showToast(message, isSuccess = true) {
-        if (!$toast.length) return;
-        if (toastTimeout) clearTimeout(toastTimeout);
+        if (!toastInstance) return;
         $toastMessage.text(message);
-        $toast.find('.dash-toast-icon').attr('class', isSuccess ? 'bi bi-check-circle-fill text-success dash-toast-icon' : 'bi bi-exclamation-triangle-fill text-danger dash-toast-icon');
-        $toast.addClass('show');
-        toastTimeout = setTimeout(() => $toast.removeClass('show'), 3200);
-    }
-
-    function resolvePagePermissions() {
-        if (!window.RigidProPermissions) return;
-        window.RigidProPermissions.resolvePagePermissions({
-            controller: 'Settings',
-            action: 'RolePermissions',
-            apiBaseUrl: apiBaseUrl,
-            onChange: function (perms) {
-                pagePermissions = {
-                    isInsert: Boolean(perms && perms.isInsert),
-                    isModify: Boolean(perms && perms.isModify)
-                };
-                updateActionButtons();
-            }
-        });
-    }
-
-    function updateActionButtons() {
-        if (!currentRole) {
-            $btnSave.addClass('d-none').removeClass('d-inline-flex');
-            $btnUpdate.addClass('d-none').removeClass('d-inline-flex');
-            return;
-        }
-        if (hasExistingPermissions) {
-            $btnSave.addClass('d-none').removeClass('d-inline-flex');
-            if (pagePermissions.isModify) {
-                $btnUpdate.removeClass('d-none').addClass('d-inline-flex');
-            } else {
-                $btnUpdate.addClass('d-none').removeClass('d-inline-flex');
-            }
-            $modeHint.text('Updating existing permissions for this role.');
+        const $icon = $toastEl.find('.dash-toast-icon');
+        if (isSuccess) {
+            $icon.attr('class', 'bi bi-check-circle-fill text-success fs-5 dash-toast-icon');
         } else {
-            $btnUpdate.addClass('d-none').removeClass('d-inline-flex');
-            if (pagePermissions.isInsert) {
-                $btnSave.removeClass('d-none').addClass('d-inline-flex');
-            } else {
-                $btnSave.addClass('d-none').removeClass('d-inline-flex');
-            }
-            $modeHint.text('Creating initial permission matrix for this role.');
+            $icon.attr('class', 'bi bi-exclamation-triangle-fill text-danger fs-5 dash-toast-icon');
         }
+        toastInstance.show();
     }
 
-    function setViewState(state, errMsg) {
-        $table.addClass('d-none');
+    function showState(state) {
         $selectRoleState.addClass('d-none');
         $loadingState.addClass('d-none');
         $errorState.addClass('d-none');
         $emptyState.addClass('d-none');
+        $table.addClass('d-none');
         $footer.addClass('d-none');
         $selectAllWrap.addClass('d-none');
 
-        if (state === 'select-role') $selectRoleState.removeClass('d-none');
-        else if (state === 'loading') $loadingState.removeClass('d-none');
-        else if (state === 'empty') $emptyState.removeClass('d-none');
-        else if (state === 'error') {
-            $errorMessageText.text(errMsg || 'Unable to load permissions.');
-            $errorState.removeClass('d-none');
-        } else if (state === 'table') {
-            $table.removeClass('d-none');
-            $footer.removeClass('d-none');
-            $selectAllWrap.removeClass('d-none');
+        switch (state) {
+            case 'select-role':
+                $selectRoleState.removeClass('d-none');
+                break;
+            case 'loading':
+                $loadingState.removeClass('d-none');
+                break;
+            case 'error':
+                $errorState.removeClass('d-none');
+                break;
+            case 'empty':
+                $emptyState.removeClass('d-none');
+                break;
+            case 'normal':
+                $table.removeClass('d-none');
+                $footer.removeClass('d-none');
+                $selectAllWrap.removeClass('d-none');
+                break;
         }
     }
 
-    function extractItems(res) {
-        const data = res?.data ?? res;
-        if (Array.isArray(data)) return data;
-        if (Array.isArray(data?.items)) return data.items;
+    function syncSelectAllCheckbox() {
+        const $allBoxes = $tableBody.find('.perm-checkbox');
+        const total = $allBoxes.length;
+        const checkedCount = $allBoxes.filter(':checked').length;
+
+        if (total === 0 || checkedCount === 0) {
+            $chkSelectAll.prop('checked', false).prop('indeterminate', false);
+        } else if (checkedCount === total) {
+            $chkSelectAll.prop('checked', true).prop('indeterminate', false);
+        } else {
+            $chkSelectAll.prop('checked', false).prop('indeterminate', true);
+        }
+    }
+
+    function updateActionButtonMode(hasExisting) {
+        hasExistingPermissions = hasExisting;
+        if (hasExisting) {
+            $btnSave.addClass('d-none');
+            $btnUpdate.toggleClass('d-none', !pagePermissions.isModify);
+            $modeHint.text(pagePermissions.isModify
+                ? 'Existing permissions loaded. Click Update Permissions to save changes.'
+                : 'Existing permissions loaded (read-only).');
+        } else {
+            $btnUpdate.addClass('d-none');
+            $btnSave.toggleClass('d-none', !pagePermissions.isInsert);
+            $modeHint.text(pagePermissions.isInsert
+                ? 'No permissions saved for this role yet. Select permissions and click Save Permissions.'
+                : 'No permissions saved for this role yet (read-only).');
+        }
+    }
+
+    // 3. Role Search Combobox
+    function extractRolesArray(res) {
+        if (res && res.succeeded !== false && res.data) {
+            if (Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res.data.items)) return res.data.items;
+        }
+        if (Array.isArray(res)) return res;
         return [];
     }
 
     function loadRoles() {
+        const headers = getAuthHeaders();
+
         $.ajax({
             url: GET_ALL_ROLES_URL,
             type: 'GET',
             dataType: 'json',
-            headers: getAuthHeaders(),
+            headers: headers,
             cache: false,
             success: function (res) {
-                rolesList = extractItems(res);
-                if (!rolesList.length) loadRolesFallback();
+                rolesList = extractRolesArray(res);
+                if ($roleDropdown.hasClass('show')) {
+                    renderRoleDropdown($roleSearchInput.val());
+                }
             },
-            error: loadRolesFallback
-        });
-    }
-
-    function loadRolesFallback() {
-        $.ajax({
-            url: GET_ALL_ROLES_FALLBACK_URL,
-            type: 'GET',
-            dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false,
-            success: function (res) {
-                rolesList = extractItems(res);
+            error: function () {
+                $.ajax({
+                    url: GET_ALL_ROLES_FALLBACK_URL,
+                    type: 'GET',
+                    data: { PageNumber: 1, PageSize: 200 },
+                    dataType: 'json',
+                    headers: headers,
+                    cache: false,
+                    success: function (res) {
+                        rolesList = extractRolesArray(res);
+                        if ($roleDropdown.hasClass('show')) {
+                            renderRoleDropdown($roleSearchInput.val());
+                        }
+                    },
+                    error: function (xhr) {
+                        console.error('[RolePermissions] Failed to load roles:', xhr);
+                        rolesList = [];
+                    }
+                });
             }
         });
     }
 
-    function renderRoleDropdown(query) {
-        const q = (query || '').trim().toLowerCase();
-        const filtered = rolesList.filter(r => (r.name || '').toLowerCase().includes(q));
+    function renderRoleDropdown(filterText) {
+        const query = (filterText || '').trim().toLowerCase();
+        filteredRoles = rolesList.filter(function (role) {
+            const name = (role.name || '').toLowerCase();
+            return !query || name.includes(query);
+        });
+
+        highlightedRoleIndex = filteredRoles.length > 0 ? 0 : -1;
         $roleDropdown.empty();
 
-        if (!filtered.length) {
-            $roleDropdown.append('<li class="px-3 py-2 small text-muted">No roles found</li>');
-        } else {
-            filtered.forEach(r => {
-                const isSelected = currentRole && currentRole.id === r.id ? 'selected' : '';
-                const $li = $(`<li class="role-option ${isSelected}"><span>${escapeHtml(r.name)}</span></li>`);
-                $li.on('mousedown', function (e) {
-                    e.preventDefault();
-                    selectRole(r);
-                    $roleDropdown.removeClass('show');
-                });
-                $roleDropdown.append($li);
-            });
+        if (filteredRoles.length === 0) {
+            $roleDropdown.append('<li class="role-empty">No matching roles found</li>');
+            return;
         }
+
+        const selectedId = $selectedRoleId.val();
+        filteredRoles.forEach(function (role, idx) {
+            const isSelected = String(role.id) === String(selectedId);
+            const isActive = idx === highlightedRoleIndex;
+            $roleDropdown.append(`
+                <li class="role-option ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}"
+                    data-index="${idx}"
+                    data-id="${role.id}"
+                    role="option"
+                    aria-selected="${isSelected ? 'true' : 'false'}">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-lock text-primary"></i>
+                        <span>${escapeHtml(role.name || 'Unnamed Role')}</span>
+                    </span>
+                    <span class="text-muted small">#${role.id}</span>
+                </li>
+            `);
+        });
+    }
+
+    function openRoleDropdown() {
+        renderRoleDropdown($roleSearchInput.val());
         $roleDropdown.addClass('show');
+        $roleSearchInput.attr('aria-expanded', 'true');
+    }
+
+    function closeRoleDropdown() {
+        $roleDropdown.removeClass('show');
+        $roleSearchInput.attr('aria-expanded', 'false');
+        highlightedRoleIndex = -1;
+    }
+
+    function updateRoleHighlight() {
+        const $options = $roleDropdown.find('.role-option');
+        $options.removeClass('active');
+        if (highlightedRoleIndex >= 0 && highlightedRoleIndex < $options.length) {
+            const $active = $options.eq(highlightedRoleIndex);
+            $active.addClass('active');
+            $active[0].scrollIntoView({ block: 'nearest' });
+        }
     }
 
     function selectRole(role) {
+        if (!role) return;
         currentRole = role;
         $selectedRoleId.val(role.id);
-        $roleSearchInput.val(role.name);
+        $roleSearchInput.val(role.name || '');
         $clearRoleSearchBtn.show();
-        $selectedRoleBadgeText.text(role.name);
-        $selectedRoleBadgeWrap.removeClass('d-none').addClass('d-flex');
-        loadRolePermissionsMatrix(role.id);
+        $selectedRoleBadgeText.text(`${role.name || 'Role'} (#${role.id})`);
+        $selectedRoleBadgeWrap.removeClass('d-none');
+        closeRoleDropdown();
+        loadRolePermissionMatrix(role.id);
     }
 
-    $roleSearchInput.on('focus', () => renderRoleDropdown($roleSearchInput.val()));
-    $roleSearchInput.on('input', function () {
-        $clearRoleSearchBtn.toggle(Boolean($(this).val()));
-        renderRoleDropdown($(this).val());
-    });
-    $roleSearchInput.on('blur', () => setTimeout(() => $roleDropdown.removeClass('show'), 150));
-
-    $clearRoleSearchBtn.on('click', function () {
+    function clearSelectedRole() {
         currentRole = null;
         $selectedRoleId.val('');
         $roleSearchInput.val('');
         $clearRoleSearchBtn.hide();
-        $selectedRoleBadgeWrap.addClass('d-none').removeClass('d-flex');
-        setViewState('select-role');
+        $selectedRoleBadgeWrap.addClass('d-none');
+        $tableBody.empty();
+        showState('select-role');
+    }
+
+    $roleSearchInput.on('focus', function () {
+        openRoleDropdown();
     });
 
-    function loadRolePermissionsMatrix(roleId) {
-        setViewState('loading');
+    $roleSearchInput.on('input', function () {
+        const val = $(this).val();
+        if (val.trim().length > 0) {
+            $clearRoleSearchBtn.show();
+        } else {
+            $clearRoleSearchBtn.hide();
+        }
+        openRoleDropdown();
+    });
+
+    $roleSearchInput.on('keydown', function (e) {
+        const isOpen = $roleDropdown.hasClass('show');
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!isOpen) {
+                openRoleDropdown();
+                return;
+            }
+            if (filteredRoles.length > 0) {
+                highlightedRoleIndex = (highlightedRoleIndex + 1) % filteredRoles.length;
+                updateRoleHighlight();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) {
+                openRoleDropdown();
+                return;
+            }
+            if (filteredRoles.length > 0) {
+                highlightedRoleIndex = (highlightedRoleIndex - 1 + filteredRoles.length) % filteredRoles.length;
+                updateRoleHighlight();
+            }
+        } else if (e.key === 'Enter') {
+            if (isOpen && highlightedRoleIndex >= 0 && highlightedRoleIndex < filteredRoles.length) {
+                e.preventDefault();
+                selectRole(filteredRoles[highlightedRoleIndex]);
+            }
+        } else if (e.key === 'Escape') {
+            if (isOpen) {
+                e.preventDefault();
+                closeRoleDropdown();
+            }
+        }
+    });
+
+    $roleDropdown.on('mousedown', '.role-option', function (e) {
+        e.preventDefault();
+        const idx = parseInt($(this).data('index'), 10);
+        if (!isNaN(idx) && filteredRoles[idx]) {
+            selectRole(filteredRoles[idx]);
+        }
+    });
+
+    $clearRoleSearchBtn.on('click', function () {
+        clearSelectedRole();
+        $roleSearchInput.trigger('focus');
+        openRoleDropdown();
+    });
+
+    $(document).on('click', function (e) {
+        if (!$roleCombobox.is(e.target) && $roleCombobox.has(e.target).length === 0) {
+            closeRoleDropdown();
+        }
+    });
+
+    // 4. Load Menus & Role Permissions Together
+    function loadRolePermissionMatrix(roleId) {
+        if (!roleId) {
+            showState('select-role');
+            return;
+        }
+
+        showState('loading');
+        $tableBody.empty();
+
+        const headers = getAuthHeaders();
 
         const menusReq = $.ajax({
             url: GET_ALL_SECURITY_MANUS_URL,
             type: 'GET',
             dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false
+            headers: headers,
+            cache: false,
+            timeout: 15000
         });
 
         const permsReq = $.ajax({
             url: `${GET_PERMISSIONS_BY_ROLE_URL}/${roleId}`,
             type: 'GET',
             dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false
+            headers: headers,
+            cache: false,
+            timeout: 15000
         });
 
         $.when(menusReq, permsReq)
             .done(function (menusResult, permsResult) {
-                allMenus = extractItems(menusResult[0]);
-                const perms = extractItems(permsResult[0]);
+                const menusRes = menusResult[0];
+                const permsRes = permsResult[0];
 
-                hasExistingPermissions = perms.length > 0;
-                currentPermsByMenuId = {};
-                perms.forEach(p => {
-                    if (p && p.securityManuId != null) {
-                        currentPermsByMenuId[p.securityManuId] = p;
-                    }
-                });
+                const menus = (menusRes && menusRes.succeeded !== false && Array.isArray(menusRes.data))
+                    ? menusRes.data
+                    : (Array.isArray(menusRes) ? menusRes : []);
 
-                if (!allMenus.length) {
-                    setViewState('empty');
+                const permissions = (permsRes && permsRes.succeeded !== false && Array.isArray(permsRes.data))
+                    ? permsRes.data
+                    : (Array.isArray(permsRes) ? permsRes : []);
+
+                if (menus.length === 0) {
+                    showState('empty');
                     return;
                 }
 
-                // Expand all parent menus by default
-                allMenus.filter(m => m.parentManuId == null).forEach(m => expandedParentIds.add(m.id));
-                renderMatrix();
-                updateActionButtons();
-                setViewState('table');
+                const permByMenuId = {};
+                permissions.forEach(function (p) {
+                    if (p && p.securityManuId != null) {
+                        permByMenuId[p.securityManuId] = p;
+                    }
+                });
+
+                updateActionButtonMode(permissions.length > 0);
+                renderPermissionsTable(menus, permByMenuId);
+                syncSelectAllCheckbox();
+                showState('normal');
             })
             .fail(function (xhr) {
-                if (xhr.status === 401) { window.location.href = '/Account/Login'; return; }
-                setViewState('error', xhr.responseJSON?.message || 'Failed to load permissions.');
+                console.error('[RolePermissions] Load matrix error:', xhr);
+                let msg = 'Failed to fetch menus or role permissions from the server.';
+                if (xhr && xhr.status === 401) {
+                    msg = 'Session expired or unauthorized. Please re-login to access RolePermissions.';
+                } else if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                $errorMessageText.text(msg);
+                showState('error');
             });
     }
 
-    function renderMatrix() {
-        $tableBody.empty();
-        const parents = allMenus.filter(m => m.parentManuId == null).sort((a, b) => (a.sort || 0) - (b.sort || 0));
+    // 5. Render Permission Matrix Table
+    function buildPermissionRowHtml(menu, perm, options) {
+        const opts = options || {};
+        const isParentRow = menu.parentManuId === null || menu.parentManuId === undefined;
+        const childCount = opts.childCount || 0;
+        const isCollapsed = opts.isCollapsed || false;
+        const isHiddenChild = opts.isHiddenChild || false;
 
-        parents.forEach(parent => {
-            const children = allMenus.filter(c => c.parentManuId === parent.id).sort((a, b) => (a.sort || 0) - (b.sort || 0));
-            const isExpanded = expandedParentIds.has(parent.id);
-            const pPerm = currentPermsByMenuId[parent.id] || {};
-            const expandBtn = children.length > 0
-                ? `<button type="button" class="btn-expand-parent me-2" data-parent-id="${parent.id}"><i class="bi bi-chevron-${isExpanded ? 'down' : 'right'}"></i></button>`
-                : `<span class="me-4"></span>`;
+        const safeName = escapeHtml(menu.manuName || 'Unnamed Menu');
+        const safeIcon = sanitizeIconClass(menu.icon);
 
-            $tableBody.append(`
-                <tr class="roleperm-parent-row" data-menu-id="${parent.id}" data-perm-id="${pPerm.id || 0}">
-                    <td>
-                        <div class="d-flex align-items-center">
-                            ${expandBtn}
-                            <i class="${sanitizeIconClass(parent.icon)} text-primary me-2"></i>
-                            <span>${escapeHtml(parent.manuName)}</span>
+        const isView = Boolean(perm && perm.isView);
+        const isInsert = Boolean(perm && perm.isInsert);
+        const isModify = Boolean(perm && perm.isModify);
+        const isDelete = Boolean(perm && perm.isDelete);
+        const isReport = Boolean(perm && perm.isReport);
+
+        const rowClasses = [];
+        if (isParentRow) {
+            rowClasses.push('roleperm-parent-row');
+            if (childCount > 0) {
+                rowClasses.push('is-collapsible');
+                if (isCollapsed) rowClasses.push('is-collapsed');
+            }
+        } else if (opts.isGroupedChild) {
+            rowClasses.push('roleperm-child-row');
+        }
+
+        const toggleBtnHtml = (isParentRow && childCount > 0)
+            ? `<button type="button" class="roleperm-collapse-btn" data-parent-id="${menu.id}" title="Toggle submenus" aria-expanded="${isCollapsed ? 'false' : 'true'}">
+                   <i class="bi bi-chevron-down"></i>
+               </button>`
+            : '';
+
+        const childCountBadgeHtml = (isParentRow && childCount > 0)
+            ? `<span class="roleperm-child-count-badge">${childCount} ${childCount === 1 ? 'submenu' : 'submenus'}</span>`
+            : '';
+
+        const parentAttr = (!isParentRow && opts.isGroupedChild)
+            ? `data-parent-id="${menu.parentManuId}"`
+            : '';
+
+        const displayStyle = isHiddenChild ? 'style="display: none;"' : '';
+
+        const actionCheckboxesHtml = isParentRow
+            ? `<td class="text-center"></td>
+               <td class="text-center"></td>
+               <td class="text-center"></td>
+               <td class="text-center"></td>`
+            : `<td class="text-center">
+                   <input type="checkbox" class="form-check-input perm-checkbox perm-insert" data-menu-id="${menu.id}" ${isInsert ? 'checked' : ''} />
+               </td>
+               <td class="text-center">
+                   <input type="checkbox" class="form-check-input perm-checkbox perm-modify" data-menu-id="${menu.id}" ${isModify ? 'checked' : ''} />
+               </td>
+               <td class="text-center">
+                   <input type="checkbox" class="form-check-input perm-checkbox perm-delete" data-menu-id="${menu.id}" ${isDelete ? 'checked' : ''} />
+               </td>
+               <td class="text-center">
+                   <input type="checkbox" class="form-check-input perm-checkbox perm-report" data-menu-id="${menu.id}" ${isReport ? 'checked' : ''} />
+               </td>`;
+
+        const permId = perm && perm.id ? perm.id : 0;
+
+        return `
+            <tr data-menu-id="${menu.id}" data-perm-id="${permId}" ${parentAttr} class="${rowClasses.join(' ')}" ${displayStyle}>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        ${toggleBtnHtml}
+                        <div class="roleperm-icon-avatar">
+                            <i class="${safeIcon}"></i>
                         </div>
-                    </td>
-                    ${renderCheckboxCells(parent.id, pPerm)}
-                </tr>
-            `);
+                        <div class="d-flex align-items-center flex-wrap">
+                            <span class="roleperm-name-text">${safeName}</span>
+                            ${childCountBadgeHtml}
+                        </div>
+                    </div>
+                </td>
+                <td class="text-center">
+                    <input type="checkbox" class="form-check-input perm-checkbox perm-view" data-menu-id="${menu.id}" ${isView ? 'checked' : ''} />
+                </td>
+                ${actionCheckboxesHtml}
+            </tr>
+        `;
+    }
 
-            children.forEach(child => {
-                const cPerm = currentPermsByMenuId[child.id] || {};
-                const hiddenCls = isExpanded ? '' : 'd-none';
-                $tableBody.append(`
-                    <tr class="roleperm-child-row ${hiddenCls}" data-parent-id="${parent.id}" data-menu-id="${child.id}" data-perm-id="${cPerm.id || 0}">
-                        <td>
-                            <div class="roleperm-child-indent">
-                                <i class="${sanitizeIconClass(child.icon)} text-secondary"></i>
-                                <span>${escapeHtml(child.manuName)}</span>
-                            </div>
-                        </td>
-                        ${renderCheckboxCells(child.id, cPerm)}
-                    </tr>
-                `);
-            });
+    function renderPermissionsTable(menus, permByMenuId) {
+        $tableBody.empty();
+
+        const sortedMenus = menus.slice().sort(function (a, b) {
+            return (a.sort || 0) - (b.sort || 0);
         });
+
+        const parentIds = new Set();
+        const childrenByParentId = {};
+
+        sortedMenus.forEach(function (m) {
+            if (m.parentManuId === null || m.parentManuId === undefined) {
+                parentIds.add(m.id);
+            }
+        });
+
+        sortedMenus.forEach(function (m) {
+            if (m.parentManuId !== null && m.parentManuId !== undefined && parentIds.has(m.parentManuId)) {
+                if (!childrenByParentId[m.parentManuId]) {
+                    childrenByParentId[m.parentManuId] = [];
+                }
+                childrenByParentId[m.parentManuId].push(m);
+            }
+        });
+
+        sortedMenus.forEach(function (menu) {
+            const isParentRow = menu.parentManuId === null || menu.parentManuId === undefined;
+            if (isParentRow) {
+                const children = childrenByParentId[menu.id] || [];
+                const isExpanded = expandedParentIds.has(menu.id);
+                const isCollapsed = !isExpanded;
+                $tableBody.append(buildPermissionRowHtml(menu, permByMenuId[menu.id], {
+                    childCount: children.length,
+                    isCollapsed: isCollapsed
+                }));
+
+                children.forEach(function (child) {
+                    $tableBody.append(buildPermissionRowHtml(child, permByMenuId[child.id], {
+                        isGroupedChild: true,
+                        isHiddenChild: isCollapsed
+                    }));
+                });
+            } else if (!parentIds.has(menu.parentManuId)) {
+                $tableBody.append(buildPermissionRowHtml(menu, permByMenuId[menu.id]));
+            }
+        });
+    }
+
+    // Parent row collapse / expand toggle (only when clicking toggle button or menu name cell)
+    $(document).on('click', '.roleperm-collapse-btn', function (e) {
+        e.stopPropagation();
+        const $row = $(this).closest('tr.roleperm-parent-row');
+        const parentId = parseInt($row.data('menu-id'), 10);
+        if (!parentId) return;
+
+        const $children = $tableBody.find(`tr.roleperm-child-row[data-parent-id="${parentId}"]`);
+        const $btn = $row.find('.roleperm-collapse-btn');
+
+        if (expandedParentIds.has(parentId)) {
+            expandedParentIds.delete(parentId);
+            $row.addClass('is-collapsed');
+            $btn.attr('aria-expanded', 'false');
+            $children.hide();
+        } else {
+            expandedParentIds.add(parentId);
+            $row.removeClass('is-collapsed');
+            $btn.attr('aria-expanded', 'true');
+            $children.show();
+        }
+    });
+
+    // Sync submenu checkboxes (IsView <-> other permissions) and parent menu IsView
+    $(document).on('change', 'tr.roleperm-child-row .perm-checkbox', function () {
+        const $target = $(this);
+        const $childRow = $target.closest('tr.roleperm-child-row');
+
+        if ($target.hasClass('perm-view')) {
+            if (!$target.is(':checked')) {
+                $childRow.find('.perm-insert, .perm-modify, .perm-delete, .perm-report').prop('checked', false);
+            }
+        } else if ($target.is(':checked')) {
+            $childRow.find('.perm-view').prop('checked', true);
+        }
+
+        const parentId = $childRow.data('parent-id');
+        if (parentId) {
+            const anyChildChecked = $tableBody
+                .find(`tr.roleperm-child-row[data-parent-id="${parentId}"] .perm-checkbox:checked`)
+                .length > 0;
+
+            $tableBody
+                .find(`tr.roleperm-parent-row[data-menu-id="${parentId}"] .perm-view`)
+                .prop('checked', anyChildChecked);
+        }
 
         syncSelectAllCheckbox();
-    }
-
-    function renderCheckboxCells(menuId, perm) {
-        const fields = ['isView', 'isInsert', 'isModify', 'isDelete', 'isReport'];
-        return fields.map(f => {
-            const checked = perm[f] === true ? 'checked' : '';
-            return `<td class="text-center"><input type="checkbox" class="form-check-input perm-chk" data-menu-id="${menuId}" data-field="${f}" ${checked} /></td>`;
-        }).join('');
-    }
-
-    $tableBody.on('click', '.btn-expand-parent', function () {
-        const parentId = Number($(this).data('parent-id'));
-        if (expandedParentIds.has(parentId)) expandedParentIds.delete(parentId);
-        else expandedParentIds.add(parentId);
-        const isExpanded = expandedParentIds.has(parentId);
-        $(this).find('i').attr('class', `bi bi-chevron-${isExpanded ? 'down' : 'right'}`);
-        $tableBody.find(`tr[data-parent-id="${parentId}"]`).toggleClass('d-none', !isExpanded);
     });
 
-    function syncSelectAllCheckbox() {
-        const total = $tableBody.find('.perm-chk').length;
-        const checked = $tableBody.find('.perm-chk:checked').length;
-        $chkSelectAll.prop('checked', total > 0 && total === checked);
-    }
+    // When parent menu IsView is unchecked, auto-uncheck all checkboxes in its submenus
+    $(document).on('change', 'tr.roleperm-parent-row .perm-view', function () {
+        if ($(this).is(':checked')) return;
 
+        const parentId = $(this).closest('tr.roleperm-parent-row').data('menu-id');
+        if (!parentId) return;
+
+        $tableBody
+            .find(`tr.roleperm-child-row[data-parent-id="${parentId}"] .perm-checkbox`)
+            .prop('checked', false);
+
+        syncSelectAllCheckbox();
+    });
+
+    // Select All toggle & state sync
     $chkSelectAll.on('change', function () {
-        const checked = $(this).is(':checked');
-        $tableBody.find('.perm-chk').prop('checked', checked);
+        const isChecked = $(this).is(':checked');
+        $(this).prop('indeterminate', false);
+        $tableBody.find('.perm-checkbox').prop('checked', isChecked);
     });
 
-    $tableBody.on('change', '.perm-chk', syncSelectAllCheckbox);
-    $btnRetry.on('click', () => { if (currentRole) loadRolePermissionsMatrix(currentRole.id); });
+    $(document).on('change', '#rolePermissionsTableBody .perm-checkbox', function () {
+        syncSelectAllCheckbox();
+    });
 
+    $btnRetry.on('click', function () {
+        if (currentRole && currentRole.id) {
+            loadRolePermissionMatrix(currentRole.id);
+        }
+    });
+
+    // 6. Save / Update Role Permissions
     $form.on('submit', function (e) {
         e.preventDefault();
-        if (!currentRole) return;
+        if (!currentRole || !currentRole.id) {
+            showToast('Please select a role first.', false);
+            return;
+        }
 
-        const permissionsPayload = [];
+        const roleId = currentRole.id;
+        const payload = [];
+
         $tableBody.find('tr[data-menu-id]').each(function () {
             const $row = $(this);
-            const menuId = Number($row.data('menu-id'));
-            const permId = Number($row.data('perm-id')) || 0;
-            permissionsPayload.push({
-                id: permId,
-                roleId: currentRole.id,
-                securityManuId: menuId,
-                isView: $row.find('input[data-field="isView"]').is(':checked'),
-                isInsert: $row.find('input[data-field="isInsert"]').is(':checked'),
-                isModify: $row.find('input[data-field="isModify"]').is(':checked'),
-                isDelete: $row.find('input[data-field="isDelete"]').is(':checked'),
-                isReport: $row.find('input[data-field="isReport"]').is(':checked')
-            });
+            const menuId = parseInt($row.data('menu-id'), 10);
+            const permId = parseInt($row.data('perm-id'), 10) || 0;
+            const isView = $row.find('.perm-view').is(':checked');
+            const isInsert = $row.find('.perm-insert').is(':checked');
+            const isModify = $row.find('.perm-modify').is(':checked');
+            const isDelete = $row.find('.perm-delete').is(':checked');
+            const isReport = $row.find('.perm-report').is(':checked');
+
+            if (permId > 0 || isView || isInsert || isModify || isDelete || isReport) {
+                payload.push({
+                    id: permId,
+                    roleId: roleId,
+                    securityManuId: menuId,
+                    isView: isView,
+                    isInsert: isInsert,
+                    isModify: isModify,
+                    isDelete: isDelete,
+                    isReport: isReport
+                });
+            }
         });
+
+        if (payload.length === 0) {
+            showToast('Please select at least one permission before saving.', false);
+            return;
+        }
 
         const isUpdate = hasExistingPermissions;
         const $activeBtn = isUpdate ? $btnUpdate : $btnSave;
         const $activeText = isUpdate ? $btnUpdateText : $btnSaveText;
-        const originalText = $activeText.text();
+        const defaultText = isUpdate ? 'Update Permissions' : 'Save Permissions';
 
         $activeBtn.prop('disabled', true);
-        $activeText.text('Saving...');
+        $activeText.text(isUpdate ? 'Updating...' : 'Saving...');
+
+        const headers = getAuthHeaders();
+        headers['Content-Type'] = 'application/json';
 
         $.ajax({
             url: BASE_ROLE_PERMISSION_URL,
             type: isUpdate ? 'PUT' : 'POST',
-            contentType: 'application/json',
-            headers: getAuthHeaders(),
-            data: JSON.stringify({ roleId: currentRole.id, permissions: permissionsPayload }),
+            data: JSON.stringify(payload),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
                 if (res && res.succeeded === false) {
-                    showToast(res.message || 'Failed to save permissions.', false);
+                    showToast(res.message || 'Failed to save role permissions.', false);
                     return;
                 }
-                showToast(res?.message || 'Role permissions saved successfully.');
-                loadRolePermissionsMatrix(currentRole.id);
+                const successMsg = (res && res.message)
+                    ? res.message
+                    : (isUpdate ? 'Role permissions updated successfully.' : 'Role permissions saved successfully.');
+                showToast(successMsg, true);
+                loadRolePermissionMatrix(roleId);
             },
             error: function (xhr) {
-                showToast(xhr.responseJSON?.message || 'Failed to save permissions.', false);
+                let errorMsg = isUpdate ? 'Failed to update role permissions.' : 'Failed to save role permissions.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                    errorMsg = xhr.responseJSON.errors[firstKey][0] || errorMsg;
+                }
+                showToast(errorMsg, false);
             },
             complete: function () {
                 $activeBtn.prop('disabled', false);
-                $activeText.text(originalText);
+                $activeText.text(defaultText);
             }
         });
     });
 
-    resolvePagePermissions();
+    // Initial Load & Permission Resolution
+    if (window.RigidProPermissions && typeof window.RigidProPermissions.resolvePagePermissions === 'function') {
+        window.RigidProPermissions.resolvePagePermissions({
+            controller: 'Settings',
+            action: 'RolePermissions',
+            apiBaseUrl: apiBaseUrl,
+            onChange: function (perms) {
+                pagePermissions = perms || pagePermissions;
+                if (currentRole) {
+                    updateActionButtonMode(hasExistingPermissions);
+                }
+            }
+        });
+    }
+
     loadRoles();
 });

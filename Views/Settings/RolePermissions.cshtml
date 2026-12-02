@@ -5,6 +5,7 @@
 }
 
 <style>
+    /* Role Search Card */
     .roleperm-filter-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
@@ -43,6 +44,7 @@
         font-size: 0.92rem;
         color: #0f172a;
         background-color: #ffffff;
+        transition: all 0.2s ease;
         width: 100%;
     }
 
@@ -64,6 +66,10 @@
         padding: 0;
         display: none;
         line-height: 1;
+    }
+
+    .role-clear-btn:hover {
+        color: #ef4444;
     }
 
     .role-dropdown {
@@ -98,9 +104,11 @@
         cursor: pointer;
         font-size: 0.9rem;
         color: #1e293b;
+        transition: background-color 0.12s ease;
     }
 
-    .role-option:hover, .role-option.active {
+    .role-option:hover,
+    .role-option.active {
         background-color: #eff6ff;
         color: #1d4ed8;
     }
@@ -111,6 +119,27 @@
         color: #1e40af;
     }
 
+    .role-empty {
+        padding: 0.65rem 0.75rem;
+        font-size: 0.85rem;
+        color: #64748b;
+        text-align: center;
+    }
+
+    .selected-role-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.9rem;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        color: #1e40af;
+        font-weight: 600;
+        font-size: 0.88rem;
+        border: 1px solid #bfdbfe;
+    }
+
+    /* Main Permissions Table Card */
     .roleperm-table-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
@@ -119,78 +148,155 @@
         overflow: hidden;
     }
 
-    .roleperm-table {
+    .roleperm-custom-table {
         width: 100%;
         margin-bottom: 0;
         border-collapse: separate;
         border-spacing: 0;
     }
 
-    .roleperm-table thead th {
-        background-color: #f8fafc;
-        color: #475569;
+    .roleperm-custom-table thead th {
+        background-color: #ffffff;
+        color: #64748b;
         font-size: 0.76rem;
         font-weight: 700;
         letter-spacing: 0.05em;
         text-transform: uppercase;
-        padding: 1rem 1.15rem;
+        padding: 1.05rem 1rem;
         border-bottom: 1px solid #e2e8f0;
+        vertical-align: middle;
         white-space: nowrap;
     }
 
-    .roleperm-table tbody td {
-        padding: 0.85rem 1.15rem;
+    .roleperm-custom-table tbody td {
+        padding: 0.9rem 1rem;
         vertical-align: middle;
         border-bottom: 1px solid #f1f5f9;
         font-size: 0.88rem;
         color: #334155;
+        background-color: #ffffff;
+        transition: background-color 0.15s ease;
     }
 
-    .roleperm-parent-row td {
+    .roleperm-custom-table tbody tr:hover td {
         background-color: #f8fafc;
+    }
+
+    .roleperm-custom-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    /* Parent Menu Row Styling */
+    .roleperm-custom-table tbody tr.roleperm-parent-row td {
+        background-color: #f0f7ff;
+        border-bottom-color: #dbeafe;
+    }
+
+    .roleperm-custom-table tbody tr.roleperm-parent-row:hover td {
+        background-color: #e4f0ff;
+    }
+
+    .roleperm-custom-table tbody tr.roleperm-parent-row td:first-child {
+        box-shadow: inset 4px 0 0 #2563eb;
+    }
+
+    .roleperm-icon-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        color: #2563eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+    }
+
+    .roleperm-parent-row .roleperm-icon-avatar {
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+
+    .roleperm-name-text {
+        font-size: 0.9rem;
         font-weight: 600;
         color: #0f172a;
     }
 
-    .roleperm-child-row td {
-        background-color: #ffffff;
+    .roleperm-parent-row .roleperm-name-text {
+        font-weight: 700;
+        color: #1e3a8a;
     }
 
-    .roleperm-child-indent {
-        padding-left: 2rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
+    .roleperm-child-row td:first-child {
+        padding-left: 2.75rem;
     }
 
-    .btn-expand-parent {
+    .roleperm-collapse-btn {
         width: 24px;
         height: 24px;
         border-radius: 6px;
-        border: 1px solid #cbd5e1;
-        background: #ffffff;
-        color: #475569;
+        border: 1px solid #bfdbfe;
+        background-color: #ffffff;
+        color: #1d4ed8;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
+        font-size: 0.78rem;
+        flex-shrink: 0;
         padding: 0;
         cursor: pointer;
+        transition: background-color 0.15s ease;
     }
 
-    .roleperm-footer {
-        background-color: #ffffff;
-        border-top: 1px solid #f1f5f9;
-        padding: 1rem 1.5rem;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
+    .roleperm-collapse-btn:hover {
+        background-color: #dbeafe;
+    }
+
+    .roleperm-collapse-btn i {
+        transition: transform 0.2s ease;
+    }
+
+    .roleperm-parent-row.is-collapsed .roleperm-collapse-btn i {
+        transform: rotate(-90deg);
+    }
+
+    .roleperm-child-count-badge {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #1d4ed8;
+        background-color: #dbeafe;
+        padding: 0.12rem 0.45rem;
+        border-radius: 999px;
+        margin-left: 0.45rem;
+    }
+
+    /* Permission Checkboxes */
+    .perm-checkbox {
+        width: 1.15rem;
+        height: 1.15rem;
+        cursor: pointer;
+        border-radius: 4px;
+        border: 1.5px solid #cbd5e1;
+    }
+
+    .perm-checkbox:checked {
+        background-color: #2563eb;
+        border-color: #2563eb;
+    }
+
+    .dash-table-state-box {
+        padding: 3.5rem 1.5rem;
+        text-align: center;
     }
 </style>
 
+<!-- Page Root Container -->
 <div class="roleperm-page-wrapper" id="rolePermissionsPageContainer" data-api-base-url="@apiBaseUrl">
+
+    <!-- Breadcrumb -->
     <nav aria-label="breadcrumb" class="dash-breadcrumb">
         <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
         <span class="separator"><i class="bi bi-chevron-right"></i></span>
@@ -199,115 +305,149 @@
         <span class="current">RolePermissions</span>
     </nav>
 
+    <!-- Page Heading Area -->
     <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
-            <h1 class="dashboard-title">Role Permissions</h1>
-            <p class="dashboard-subtitle">Select a role to configure View, Insert, Modify, Delete, and Report permissions per menu.</p>
-        </div>
-        <div class="d-none align-items-center gap-2" id="selectedRoleBadgeWrap">
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold">
-                <i class="bi bi-shield-check me-1"></i>
-                <span id="selectedRoleBadgeText">Selected Role</span>
-            </span>
+            <h1 class="dashboard-title">RolePermissions</h1>
+            <p class="dashboard-subtitle">Search and select a role to view and configure menu permissions (View, Insert, Modify, Delete, Report).</p>
         </div>
     </div>
 
-    <!-- Role Selector Card -->
+    <!-- Role Search Card -->
     <div class="roleperm-filter-card">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div class="role-combobox" id="roleSearchCombobox">
-                <input type="hidden" id="selectedRoleId" />
-                <div class="role-input-wrap">
-                    <i class="bi bi-search search-icon"></i>
-                    <input type="text" id="roleSearchInput" placeholder="Search and select a role..." autocomplete="off" />
-                    <button type="button" class="role-clear-btn" id="clearRoleSearchBtn" title="Clear selection">
-                        <i class="bi bi-x-circle-fill"></i>
-                    </button>
+            <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
+                <div class="role-combobox" id="roleSearchCombobox">
+                    <input type="hidden" id="selectedRoleId" value="" />
+                    <div class="role-input-wrap">
+                        <i class="bi bi-search search-icon"></i>
+                        <input type="text"
+                               id="roleSearchInput"
+                               placeholder="Search and select a role..."
+                               autocomplete="off"
+                               role="combobox"
+                               aria-expanded="false"
+                               aria-autocomplete="list"
+                               aria-controls="roleSearchDropdown" />
+                        <button type="button" class="role-clear-btn" id="clearRoleSearchBtn" title="Clear selected role">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                    <ul class="role-dropdown" id="roleSearchDropdown" role="listbox"></ul>
                 </div>
-                <ul class="role-dropdown" id="roleSearchDropdown"></ul>
+
+                <div id="selectedRoleBadgeWrap" class="d-none">
+                    <span class="selected-role-pill">
+                        <i class="bi bi-shield-lock-fill"></i>
+                        <span id="selectedRoleBadgeText">Role</span>
+                    </span>
+                </div>
             </div>
 
-            <div class="form-check d-none" id="selectAllPermissionsWrap">
-                <input class="form-check-input" type="checkbox" id="chkSelectAllPermissions" />
-                <label class="form-check-label small fw-bold text-dark" for="chkSelectAllPermissions">
-                    Select All Permissions
+            <div id="selectAllPermissionsWrap" class="d-none ms-auto">
+                <label class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 border bg-light fw-semibold small text-dark mb-0" style="cursor: pointer;" for="chkSelectAllPermissions">
+                    <input type="checkbox" class="form-check-input perm-checkbox m-0" id="chkSelectAllPermissions" />
+                    <span>Select All</span>
                 </label>
             </div>
         </div>
     </div>
 
-    <!-- Permissions Matrix Card -->
-    <form id="rolePermissionsForm">
-        <div class="roleperm-table-card">
+    <!-- Permissions Form / Table Card -->
+    <div class="roleperm-table-card">
+        <form id="rolePermissionsForm" novalidate>
             <div class="table-responsive">
-                <table class="roleperm-table d-none" id="rolePermissionsTable">
+                <table class="roleperm-custom-table d-none" id="rolePermissionsTable">
                     <thead>
                         <tr>
-                            <th>Security Menu</th>
-                            <th class="text-center" style="width: 95px;">View</th>
-                            <th class="text-center" style="width: 95px;">Insert</th>
-                            <th class="text-center" style="width: 95px;">Modify</th>
-                            <th class="text-center" style="width: 95px;">Delete</th>
-                            <th class="text-center" style="width: 95px;">Report</th>
+                            <th style="min-width: 280px;">MENU NAME</th>
+                            <th class="text-center" style="width: 110px;">IS VIEW</th>
+                            <th class="text-center" style="width: 110px;">IS INSERT</th>
+                            <th class="text-center" style="width: 110px;">IS MODIFY</th>
+                            <th class="text-center" style="width: 110px;">IS DELETE</th>
+                            <th class="text-center" style="width: 110px;">IS REPORT</th>
                         </tr>
                     </thead>
-                    <tbody id="rolePermissionsTableBody"></tbody>
+                    <tbody id="rolePermissionsTableBody">
+                        <!-- Populated dynamically via role-permissions.js -->
+                    </tbody>
                 </table>
 
+                <!-- Initial Prompt State (no role selected yet) -->
                 <div id="tableSelectRoleState" class="dash-table-state-box">
-                    <div class="dash-state-icon-circle icon-empty"><i class="bi bi-shield-check"></i></div>
-                    <h3 class="dash-state-title">Select a Role</h3>
-                    <p class="dash-state-desc">Choose a role from the search box above to view or edit its menu permissions.</p>
+                    <div class="dash-state-icon-circle icon-empty mb-3">
+                        <i class="bi bi-shield-check text-primary fs-3"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">Select a Role</h5>
+                    <p class="text-muted small mb-0">Use the Role search box above to choose a role and load its menu permissions.</p>
                 </div>
 
+                <!-- Loading State -->
                 <div id="tableLoadingState" class="dash-table-state-box d-none">
-                    <div class="dash-state-icon-circle icon-loading">
+                    <div class="dash-state-icon-circle icon-loading mb-3">
                         <div class="spinner-border text-primary" style="width: 2rem; height: 2rem;" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
                     </div>
-                    <h3 class="dash-state-title">Loading Permissions</h3>
-                    <p class="dash-state-desc">Fetching security menus and role permissions...</p>
+                    <h5 class="fw-bold text-dark mb-1">Loading Permissions</h5>
+                    <p class="text-muted small mb-0">Fetching security menus and role permissions...</p>
                 </div>
 
+                <!-- Error State -->
                 <div id="tableErrorState" class="dash-table-state-box d-none">
-                    <div class="dash-state-icon-circle icon-error"><i class="bi bi-exclamation-triangle-fill"></i></div>
-                    <h3 class="dash-state-title">Unable to Load Permissions</h3>
-                    <p class="dash-state-desc" id="errorMessageText">Failed to fetch data.</p>
+                    <div class="dash-state-icon-circle icon-error mb-3">
+                        <i class="bi bi-exclamation-triangle-fill text-danger fs-3"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">Unable to Load Permissions</h5>
+                    <p class="text-muted small mb-3" id="errorMessageText">
+                        Failed to fetch data from the server. Please verify your connection or API status.
+                    </p>
                     <button type="button" class="btn btn-primary btn-sm px-4 py-2 rounded-3" id="btnRetryPermissions">
                         <i class="bi bi-arrow-repeat me-1"></i> Try Again
                     </button>
                 </div>
 
+                <!-- Empty State -->
                 <div id="tableEmptyState" class="dash-table-state-box d-none">
-                    <div class="dash-state-icon-circle icon-empty"><i class="bi bi-menu-button-wide"></i></div>
-                    <h3 class="dash-state-title">No Security Menus Available</h3>
-                    <p class="dash-state-desc">Create security menus first before assigning permissions.</p>
+                    <div class="dash-state-icon-circle icon-empty mb-3">
+                        <i class="bi bi-menu-button-wide text-muted fs-3"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">No Menus Found</h5>
+                    <p class="text-muted small mb-0">There are currently no security menus configured in the system.</p>
                 </div>
             </div>
 
-            <div class="roleperm-footer d-none" id="rolePermissionsFooter">
-                <span class="small text-muted" id="rolePermissionsModeHint">Configure permissions and save changes.</span>
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4 py-2 d-none align-items-center gap-2" id="btnSaveRolePermissions">
+            <!-- Form Footer with Save / Update Button -->
+            <div class="border-top bg-light px-4 py-3 d-flex align-items-center justify-content-between gap-3 d-none" id="rolePermissionsFooter">
+                <div class="small text-muted" id="rolePermissionsModeHint">
+                    Configure menu permissions and save your changes.
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="submit" class="btn btn-primary px-4 py-2 rounded-3 fw-semibold d-inline-flex align-items-center gap-2 d-none" id="btnSaveRolePermissions">
                         <i class="bi bi-check-lg"></i>
                         <span id="btnSaveRolePermissionsText">Save Permissions</span>
                     </button>
-                    <button type="submit" class="btn btn-primary btn-sm rounded-3 px-4 py-2 d-none align-items-center gap-2" id="btnUpdateRolePermissions">
-                        <i class="bi bi-check2-all"></i>
+                    <button type="submit" class="btn btn-warning text-dark px-4 py-2 rounded-3 fw-semibold d-inline-flex align-items-center gap-2 d-none" id="btnUpdateRolePermissions">
+                        <i class="bi bi-pencil-square"></i>
                         <span id="btnUpdateRolePermissionsText">Update Permissions</span>
                     </button>
                 </div>
             </div>
-        </div>
-    </form>
+        </form>
+    </div>
+
 </div>
 
-<!-- Toast -->
-<div class="dash-toast-container">
-    <div class="dash-toast" id="dashToast" role="alert" aria-live="assertive" aria-atomic="true">
-        <i class="bi bi-check-circle-fill dash-toast-icon"></i>
-        <span id="dashToastMessage">Action completed successfully.</span>
+<!-- Floating Toast Notification -->
+<div class="dash-toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+    <div class="dash-toast toast align-items-center text-bg-dark border-0 shadow-lg" id="dashToast" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body d-flex align-items-center gap-2">
+                <i class="bi bi-check-circle-fill text-success fs-5 dash-toast-icon"></i>
+                <span id="dashToastMessage">Action completed successfully.</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
     </div>
 </div>
 
