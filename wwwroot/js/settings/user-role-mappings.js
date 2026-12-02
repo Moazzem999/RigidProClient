@@ -1,6 +1,7 @@
 /**
  * Rigid Pro Soft - Settings User Role Mappings (user-role-mappings.js)
  * ------------------------------------------------------------------------
+ * Handles fetching, searching, pagination, viewing, creating, editing, and deleting user role mappings.
  * API Endpoints:
  *   GET    {ApiBaseUrl}/api/UserRoleMapping/GetAll?SearchTerm={term}&PageNumber={page}&PageSize={size}
  *   POST   {ApiBaseUrl}/api/UserRoleMapping
@@ -13,8 +14,11 @@
 $(function () {
     'use strict';
 
+    // 1. Configuration & DOM Elements
     const $container = $('#userRoleMappingsPageContainer');
     let apiBaseUrl = ($container.data('api-base-url') || 'https://localhost:7148').replace(/\/+$/, '');
+
+    // Mixed content safeguard
     if (window.location.protocol === 'https:' && apiBaseUrl.startsWith('http://localhost:')) {
         apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
     }
@@ -25,6 +29,7 @@ $(function () {
     const GET_ALL_ROLES_URL = `${apiBaseUrl}/api/Role/GetAllRoles`;
     const GET_ALL_ROLES_FALLBACK_URL = `${apiBaseUrl}/api/Role/GetAll`;
 
+    // Table & States
     const $table = $('#mappingsTable');
     const $tableBody = $('#mappingsTableBody');
     const $emptyState = $('#tableEmptyState');
@@ -36,6 +41,7 @@ $(function () {
     const $paginationNav = $('#mappingsPaginationNav');
     const $paginationUl = $('#mappingsPaginationUl');
 
+    // Controls
     const $searchInput = $('#searchMappingInput');
     const $searchClearBtn = $('#searchClearBtn');
     const $btnSearchSubmit = $('#btnSearchSubmit');
@@ -43,55 +49,71 @@ $(function () {
     const $btnResetFilters = $('#btnResetFilters');
     const $btnRetry = $('#btnRetryMappings');
 
-    const createModalInstance = $('#createMappingModal').length ? new bootstrap.Modal($('#createMappingModal')[0]) : null;
-    const editModalInstance = $('#editMappingModal').length ? new bootstrap.Modal($('#editMappingModal')[0]) : null;
-    const viewModalInstance = $('#viewMappingModal').length ? new bootstrap.Modal($('#viewMappingModal')[0]) : null;
-    const deleteModalInstance = $('#deleteMappingModal').length ? new bootstrap.Modal($('#deleteMappingModal')[0]) : null;
+    // Modals & Toast
+    const $createModalEl = $('#createMappingModal');
+    const createModalInstance = ($createModalEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Modal($createModalEl[0])
+        : null;
 
     const $btnOpenCreate = $('#btnOpenCreateMappingModal');
     const $createForm = $('#createMappingForm');
     const $createAlert = $('#createMappingAlert');
     const $createUserSearch = $('#createMappingUserSearch');
     const $createUserId = $('#createMappingUserId');
-    const $createUserDropdown = $('#createMappingUserDropdown');
     const $createRoleSearch = $('#createMappingRoleSearch');
     const $createRoleId = $('#createMappingRoleId');
-    const $createRoleDropdown = $('#createMappingRoleDropdown');
     const $btnSubmitCreate = $('#btnSubmitCreateMapping');
     const $btnSubmitCreateText = $('#btnSubmitCreateText');
+
+    const $editModalEl = $('#editMappingModal');
+    const editModalInstance = ($editModalEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Modal($editModalEl[0])
+        : null;
 
     const $editForm = $('#editMappingForm');
     const $editAlert = $('#editMappingAlert');
     const $editMappingId = $('#editMappingId');
     const $editUserSearch = $('#editMappingUserSearch');
     const $editUserId = $('#editMappingUserId');
-    const $editUserDropdown = $('#editMappingUserDropdown');
     const $editRoleSearch = $('#editMappingRoleSearch');
     const $editRoleId = $('#editMappingRoleId');
-    const $editRoleDropdown = $('#editMappingRoleDropdown');
     const $btnSubmitEdit = $('#btnSubmitEditMapping');
     const $btnSubmitEditText = $('#btnSubmitEditText');
+
+    const $viewModalEl = $('#viewMappingModal');
+    const viewModalInstance = ($viewModalEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Modal($viewModalEl[0])
+        : null;
+
+    const $deleteModalEl = $('#deleteMappingModal');
+    const deleteModalInstance = ($deleteModalEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Modal($deleteModalEl[0])
+        : null;
 
     const $btnConfirmDelete = $('#btnConfirmDeleteMapping');
     const $btnConfirmDeleteText = $('#btnConfirmDeleteText');
 
-    const $toast = $('#dashToast');
+    const $toastEl = $('#dashToast');
+    const toastInstance = ($toastEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Toast($toastEl[0], { delay: 3500 })
+        : null;
     const $toastMessage = $('#dashToastMessage');
-    let toastTimeout = null;
 
+    // State Variables
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
     let searchDebounceTimer = null;
     let allFetchedMappings = [];
-    let allUsers = [];
-    let allRoles = [];
     let currentTotalCount = 0;
     let currentTotalPages = 1;
+    let hasPreviousPage = false;
+    let hasNextPage = false;
     let isFetching = false;
     let pendingDeleteMappingId = null;
     let mappingPermissions = { isInsert: false, isModify: false, isDelete: false };
 
+    // 2. Helper Utilities
     function getAuthToken() {
         let token = localStorage.getItem('token') || '';
         if (!token) {
@@ -101,27 +123,35 @@ $(function () {
         return token;
     }
 
-    function getAuthHeaders() {
-        const headers = { 'Accept': 'application/json' };
-        const token = getAuthToken();
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        return headers;
-    }
-
     function escapeHtml(text) {
         if (text === null || text === undefined) return '';
         return String(text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function getInitials(name) {
+        if (!name || !name.trim()) return 'U';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length >= 2) {
+            return (parts[0][0] + parts[1][0]).toUpperCase();
+        }
+        return parts[0].substring(0, 2).toUpperCase();
     }
 
     function showToast(message, isSuccess = true) {
-        if (!$toast.length) return;
-        if (toastTimeout) clearTimeout(toastTimeout);
+        if (!toastInstance) return;
         $toastMessage.text(message);
-        $toast.find('.dash-toast-icon').attr('class', isSuccess ? 'bi bi-check-circle-fill text-success dash-toast-icon' : 'bi bi-exclamation-triangle-fill text-danger dash-toast-icon');
-        $toast.addClass('show');
-        toastTimeout = setTimeout(() => $toast.removeClass('show'), 3200);
+        const $icon = $toastEl.find('.dash-toast-icon');
+        if (isSuccess) {
+            $icon.attr('class', 'bi bi-check-circle-fill text-success fs-5 dash-toast-icon');
+        } else {
+            $icon.attr('class', 'bi bi-exclamation-triangle-fill text-danger fs-5 dash-toast-icon');
+        }
+        toastInstance.show();
     }
 
     function resolvePermissions() {
@@ -137,408 +167,751 @@ $(function () {
                     isDelete: Boolean(perms && perms.isDelete)
                 };
                 window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateMappingModal', mappingPermissions.isInsert);
-                if (allFetchedMappings.length > 0) renderTable(allFetchedMappings);
-            }
-        });
-    }
-
-    function extractItems(res) {
-        const data = res?.data ?? res;
-        if (Array.isArray(data)) return data;
-        if (Array.isArray(data?.items)) return data.items;
-        return [];
-    }
-
-    function loadUsersAndRoles() {
-        $.ajax({
-            url: GET_ALL_USERS_URL,
-            type: 'GET',
-            dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false,
-            success: function (res) {
-                allUsers = extractItems(res);
-            }
-        });
-
-        $.ajax({
-            url: GET_ALL_ROLES_URL,
-            type: 'GET',
-            dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false,
-            success: function (res) {
-                allRoles = extractItems(res);
-                if (!allRoles.length) loadRolesFallback();
-            },
-            error: loadRolesFallback
-        });
-    }
-
-    function loadRolesFallback() {
-        $.ajax({
-            url: GET_ALL_ROLES_FALLBACK_URL,
-            type: 'GET',
-            dataType: 'json',
-            headers: getAuthHeaders(),
-            cache: false,
-            success: function (res) {
-                allRoles = extractItems(res);
-            }
-        });
-    }
-
-    function bindSearchCombo($input, $hiddenId, $dropdown, getItemsFn, formatLabelFn, renderOptionHtmlFn) {
-        let filteredItems = [];
-        let activeIndex = -1;
-
-        function selectItem(item) {
-            if (!item) return;
-            $hiddenId.val(item.id);
-            $input.val(formatLabelFn(item));
-            $dropdown.removeClass('show');
-            activeIndex = -1;
-        }
-
-        function setActiveIndex(idx) {
-            const $options = $dropdown.find('.combo-option');
-            if (!$options.length) {
-                activeIndex = -1;
-                return;
-            }
-            if (idx < 0) idx = $options.length - 1;
-            if (idx >= $options.length) idx = 0;
-            activeIndex = idx;
-            $options.removeClass('active');
-            const $active = $options.eq(activeIndex).addClass('active');
-            if ($active.length && $active[0].scrollIntoView) {
-                $active[0].scrollIntoView({ block: 'nearest' });
-            }
-        }
-
-        function renderDropdown(query) {
-            const q = (query || '').trim().toLowerCase();
-            filteredItems = getItemsFn().filter(item => formatLabelFn(item).toLowerCase().includes(q)).slice(0, 50);
-            activeIndex = filteredItems.length > 0 ? 0 : -1;
-            $dropdown.empty();
-
-            if (!filteredItems.length) {
-                $dropdown.append('<li class="px-3 py-2 small text-muted">No matches found</li>');
-            } else {
-                filteredItems.forEach((item, idx) => {
-                    const $li = $(`<li class="combo-option ${idx === 0 ? 'active' : ''}" data-index="${idx}">${renderOptionHtmlFn(item)}</li>`);
-                    $li.on('mouseenter', function () {
-                        setActiveIndex(idx);
-                    });
-                    $li.on('mousedown', function (e) {
-                        e.preventDefault();
-                        selectItem(item);
-                    });
-                    $dropdown.append($li);
-                });
-            }
-            $dropdown.addClass('show');
-        }
-
-        $input.on('focus', function () { renderDropdown($input.val()); });
-        $input.on('input', function () {
-            $hiddenId.val('');
-            renderDropdown($input.val());
-        });
-        $input.on('keydown', function (e) {
-            if (!$dropdown.hasClass('show')) {
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    renderDropdown($input.val());
+                if (allFetchedMappings.length > 0) {
+                    renderMappingsTable(allFetchedMappings);
                 }
-                return;
-            }
-            if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setActiveIndex(activeIndex + 1);
-            } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setActiveIndex(activeIndex - 1);
-            } else if (e.key === 'Enter') {
-                if (filteredItems.length > 0) {
-                    e.preventDefault();
-                    const chosen = activeIndex >= 0 ? filteredItems[activeIndex] : filteredItems[0];
-                    selectItem(chosen);
-                }
-            } else if (e.key === 'Escape') {
-                $dropdown.removeClass('show');
-                activeIndex = -1;
             }
         });
-        $input.on('blur', function () {
-            setTimeout(() => $dropdown.removeClass('show'), 150);
-        });
     }
 
-    function getUserLabel(u) {
-        const name = u.name || u.fullName || u.userName || '';
-        const email = u.email ? ` (${u.email})` : '';
-        return `${name}${email}`.trim();
-    }
-
-    function renderUserOptionHtml(u) {
-        const name = escapeHtml(u.name || u.fullName || u.userName || '');
-        const email = escapeHtml(u.email || u.userName || '');
-        return `<div class="combo-option-title">${name}</div>${email ? `<div class="combo-option-sub">${email}</div>` : ''}`;
-    }
-
-    function getRoleLabel(r) {
-        return r.name || '';
-    }
-
-    function renderRoleOptionHtml(r) {
-        return `<div class="combo-option-title">${escapeHtml(r.name || '')}</div>`;
-    }
-
-    bindSearchCombo($createUserSearch, $createUserId, $createUserDropdown, () => allUsers, getUserLabel, renderUserOptionHtml);
-    bindSearchCombo($createRoleSearch, $createRoleId, $createRoleDropdown, () => allRoles, getRoleLabel, renderRoleOptionHtml);
-    bindSearchCombo($editUserSearch, $editUserId, $editUserDropdown, () => allUsers, getUserLabel, renderUserOptionHtml);
-    bindSearchCombo($editRoleSearch, $editRoleId, $editRoleDropdown, () => allRoles, getRoleLabel, renderRoleOptionHtml);
-
-    function setViewState(state, errMsg) {
-        $table.addClass('d-none');
+    function showState(state) {
         $loadingState.addClass('d-none');
         $emptyState.addClass('d-none');
         $noResultsState.addClass('d-none');
         $errorState.addClass('d-none');
+        $table.removeClass('d-none');
+        $paginationNav.removeClass('d-none');
 
-        if (state === 'loading') $loadingState.removeClass('d-none');
-        else if (state === 'table') $table.removeClass('d-none');
-        else if (state === 'empty') $emptyState.removeClass('d-none');
-        else if (state === 'no-results') $noResultsState.removeClass('d-none');
-        else if (state === 'error') {
-            $errorMessageText.text(errMsg || 'Unable to load mappings.');
-            $errorState.removeClass('d-none');
+        switch (state) {
+            case 'loading':
+                $table.addClass('d-none');
+                $loadingState.removeClass('d-none');
+                break;
+            case 'empty':
+                $table.addClass('d-none');
+                $emptyState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
+            case 'no-results':
+                $table.addClass('d-none');
+                $noResultsState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
+            case 'error':
+                $table.addClass('d-none');
+                $errorState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
+            case 'normal':
+            default:
+                break;
         }
     }
 
-    function updateFilterResetVisibility() {
-        $searchClearBtn.toggle(Boolean($searchInput.val()));
-    }
-
-    function fetchMappings() {
+    // 3. Load User Role Mappings from API
+    function loadMappings() {
         if (isFetching) return;
         isFetching = true;
-        setViewState('loading');
-        updateFilterResetVisibility();
 
-        const params = new URLSearchParams({
+        showState('loading');
+        $tableBody.empty();
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const queryParams = {
             PageNumber: currentPageNumber,
             PageSize: currentPageSize
-        });
-        if (currentSearchTerm) params.set('SearchTerm', currentSearchTerm);
+        };
+
+        if (currentSearchTerm && currentSearchTerm.trim() !== '') {
+            queryParams.SearchTerm = currentSearchTerm.trim();
+        }
 
         $.ajax({
-            url: `${GET_ALL_URL}?${params.toString()}`,
+            url: GET_ALL_URL,
             type: 'GET',
+            data: queryParams,
             dataType: 'json',
-            headers: getAuthHeaders(),
+            headers: headers,
             cache: false,
             timeout: 15000,
-            success: function (res) {
-                isFetching = false;
-                if (res && res.succeeded === false) {
-                    setViewState('error', res.message || 'Failed to load mappings.');
-                    return;
-                }
+            success: function (response) {
+                if (response && response.succeeded !== false && response.data) {
+                    const dataObj = response.data;
+                    const items = Array.isArray(dataObj.items) ? dataObj.items : (Array.isArray(dataObj) ? dataObj : []);
 
-                const data = res?.data ?? res;
-                const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
-                allFetchedMappings = items;
-                currentTotalCount = data?.totalCount ?? items.length;
-                currentTotalPages = data?.totalPages ?? Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    allFetchedMappings = items;
+                    currentTotalCount = dataObj.totalCount != null ? dataObj.totalCount : items.length;
+                    currentTotalPages = dataObj.totalPages != null ? dataObj.totalPages : Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    hasPreviousPage = dataObj.hasPreviousPage != null ? Boolean(dataObj.hasPreviousPage) : (currentPageNumber > 1);
+                    hasNextPage = dataObj.hasNextPage != null ? Boolean(dataObj.hasNextPage) : (currentPageNumber < currentTotalPages);
 
-                if (items.length === 0) {
-                    setViewState(currentSearchTerm ? 'no-results' : 'empty');
+                    if (items.length === 0) {
+                        showState(currentSearchTerm && currentSearchTerm.trim() !== '' ? 'no-results' : 'empty');
+                        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                        renderPaginationControls();
+                    } else {
+                        showState('normal');
+                        renderMappingsTable(items);
+                        renderPaginationControls();
+                    }
+                } else if (Array.isArray(response)) {
+                    allFetchedMappings = response;
+                    currentTotalCount = response.length;
+                    currentTotalPages = Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    hasPreviousPage = currentPageNumber > 1;
+                    hasNextPage = currentPageNumber < currentTotalPages;
+
+                    if (response.length === 0) {
+                        showState(currentSearchTerm ? 'no-results' : 'empty');
+                        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                    } else {
+                        showState('normal');
+                        renderMappingsTable(response);
+                        renderPaginationControls();
+                    }
+                } else {
+                    showState('empty');
                     $tableCountSummary.text('Showing 0 to 0 of 0 entries');
-                    $paginationUl.empty();
+                }
+            },
+            error: function (xhr, status, error) {
+                console.error('[UserRoleMappings] Load error:', status, error, xhr);
+                if (xhr.status === 401) {
+                    window.location.href = '/Account/Login';
                     return;
                 }
-
-                renderTable(items);
-                renderPagination();
-                setViewState('table');
+                const msg = xhr.responseJSON?.message || 'Failed to fetch user role mappings from the server. Please verify your connection or API status.';
+                $errorMessageText.text(msg);
+                showState('error');
             },
-            error: function (xhr) {
+            complete: function () {
                 isFetching = false;
-                if (xhr.status === 401) { window.location.href = '/Account/Login'; return; }
-                setViewState('error', xhr.responseJSON?.message || 'Unable to connect to the server.');
             }
         });
     }
 
-    function getUserInitials(name) {
-        const parts = (name || '').trim().split(/\s+/).filter(Boolean);
-        if (!parts.length) return '?';
-        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-
-    function getMappingUserName(m) {
-        return m.userFullName || m.fullName || m.name || m.userName || `User #${m.userId}`;
-    }
-
-    function getMappingUserEmail(m) {
-        return m.email || m.userEmail || '';
-    }
-
-    function getMappingUserDisplay(m) {
-        const name = getMappingUserName(m);
-        const email = getMappingUserEmail(m);
-        return email ? `${name} (${email})` : name;
-    }
-
-    function getMappingRoleDisplay(m) {
-        return m.roleName || `Role #${m.roleId}`;
-    }
-
-    function renderTable(items) {
+    // 4. Render Table Rows
+    function renderMappingsTable(items) {
         $tableBody.empty();
-        items.forEach(item => {
-            const id = item.id ?? 0;
-            const userName = getMappingUserName(item);
-            const userEmail = getMappingUserEmail(item);
-            const initials = escapeHtml(getUserInitials(userName));
-            const roleText = escapeHtml(getMappingRoleDisplay(item));
 
-            let actionHtml = `
-                <button type="button" class="btn-action-icon btn-action-view js-view-mapping" data-id="${id}" title="View Details">
+        items.forEach(function (item) {
+            const safeUserName = escapeHtml(item.userName || 'Unknown User');
+            const safeUserEmail = escapeHtml(item.userEmail || '—');
+            const safeRoleName = escapeHtml(item.roleName || 'Unassigned');
+            const initials = escapeHtml(getInitials(item.userName));
+
+            let actionsHtml = `
+                <button type="button"
+                        class="btn-action-icon btn-action-view btn-view-mapping"
+                        data-id="${item.id}"
+                        title="View Mapping Details">
                     <i class="bi bi-eye"></i>
                 </button>`;
+
             if (mappingPermissions.isModify) {
-                actionHtml += `
-                <button type="button" class="btn-action-icon btn-action-edit js-edit-mapping" data-id="${id}" title="Edit Mapping">
+                actionsHtml += `
+                <button type="button"
+                        class="btn-action-icon btn-action-edit btn-edit-mapping"
+                        data-id="${item.id}"
+                        title="Update Mapping">
                     <i class="bi bi-pencil-square"></i>
                 </button>`;
             }
+
             if (mappingPermissions.isDelete) {
-                actionHtml += `
-                <button type="button" class="btn-action-icon btn-action-delete js-delete-mapping" data-id="${id}" title="Delete Mapping">
-                    <i class="bi bi-trash3"></i>
+                actionsHtml += `
+                <button type="button"
+                        class="btn-action-icon btn-action-delete btn-delete-mapping"
+                        data-id="${item.id}"
+                        title="Delete Mapping">
+                    <i class="bi bi-trash"></i>
                 </button>`;
             }
 
-            $tableBody.append(`
-                <tr>
-                    <td><span class="mapping-id-pill">#${id}</span></td>
+            const rowHtml = `
+                <tr data-id="${item.id}">
+                    <td>
+                        <span class="mapping-id-pill">#${item.id}</span>
+                    </td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="user-avatar-initials">${initials}</span>
+                            <div class="mapping-user-avatar">${initials}</div>
                             <div>
-                                <div class="fw-semibold text-dark" style="line-height: 1.25;">${escapeHtml(userName)}</div>
-                                ${userEmail ? `<div class="small text-muted" style="font-size: 0.78rem;">${escapeHtml(userEmail)}</div>` : ''}
+                                <h6 class="mapping-user-name mb-0">${safeUserName}</h6>
+                                <small class="text-muted">${safeUserEmail}</small>
                             </div>
                         </div>
                     </td>
-                    <td><span class="role-pill-badge"><i class="bi bi-shield-lock-fill"></i> ${roleText}</span></td>
+                    <td>
+                        <span class="mapping-role-badge">
+                            <i class="bi bi-shield-lock-fill"></i>
+                            <span>${safeRoleName}</span>
+                        </span>
+                    </td>
                     <td class="text-end">
-                        <div class="d-inline-flex align-items-center gap-2">${actionHtml}</div>
+                        <div class="mappings-actions-group">${actionsHtml}</div>
                     </td>
                 </tr>
-            `);
+            `;
+
+            $tableBody.append(rowHtml);
         });
 
-        const start = (currentPageNumber - 1) * currentPageSize + 1;
-        const end = Math.min(currentPageNumber * currentPageSize, currentTotalCount);
-        $tableCountSummary.text(`Showing ${start} to ${end} of ${currentTotalCount} entries`);
+        if (currentTotalCount === 0) {
+            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+        } else {
+            const fromCount = (currentPageNumber - 1) * currentPageSize + 1;
+            const toCount = Math.min(currentPageNumber * currentPageSize, currentTotalCount);
+            $tableCountSummary.text(`Showing ${fromCount} to ${toCount} of ${currentTotalCount} entries`);
+        }
     }
 
-    function renderPagination() {
+    // 5. Render Pagination Controls
+    function renderPaginationControls() {
         $paginationUl.empty();
-        $paginationNav.removeClass('d-none');
 
-        const totalPages = Math.max(1, currentTotalPages);
-        const prevDisabled = currentPageNumber <= 1 ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${prevDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber - 1}" ${prevDisabled ? 'disabled' : ''}><i class="bi bi-chevron-left"></i></button></li>`);
-
-        for (let p = 1; p <= totalPages; p++) {
-            const active = p === currentPageNumber ? 'active' : '';
-            $paginationUl.append(`<li class="page-item ${active}"><button type="button" class="page-link" data-page="${p}">${p}</button></li>`);
+        if (currentTotalCount === 0) {
+            $paginationNav.addClass('d-none');
+            return;
         }
 
-        const nextDisabled = currentPageNumber >= totalPages ? 'disabled' : '';
-        $paginationUl.append(`<li class="page-item ${nextDisabled}"><button type="button" class="page-link" data-page="${currentPageNumber + 1}" ${nextDisabled ? 'disabled' : ''}><i class="bi bi-chevron-right"></i></button></li>`);
+        $paginationNav.removeClass('d-none');
+
+        const prevDisabled = !hasPreviousPage && currentPageNumber <= 1;
+        $paginationUl.append(`
+            <li class="page-item ${prevDisabled ? 'disabled' : ''}">
+                <button type="button" class="page-link" id="btnPagePrev" ${prevDisabled ? 'disabled' : ''} aria-label="Previous">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            </li>
+        `);
+
+        const maxButtons = 5;
+        let startPage = Math.max(1, currentPageNumber - Math.floor(maxButtons / 2));
+        let endPage = Math.min(currentTotalPages, startPage + maxButtons - 1);
+
+        if (endPage - startPage + 1 < maxButtons) {
+            startPage = Math.max(1, endPage - maxButtons + 1);
+        }
+
+        if (startPage > 1) {
+            $paginationUl.append(`
+                <li class="page-item"><button type="button" class="page-link page-num-btn" data-page="1">1</button></li>
+            `);
+            if (startPage > 2) {
+                $paginationUl.append(`<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`);
+            }
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+            const isActive = p === currentPageNumber;
+            $paginationUl.append(`
+                <li class="page-item ${isActive ? 'active' : ''}">
+                    <button type="button" class="page-link page-num-btn" data-page="${p}">${p}</button>
+                </li>
+            `);
+        }
+
+        if (endPage < currentTotalPages) {
+            if (endPage < currentTotalPages - 1) {
+                $paginationUl.append(`<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`);
+            }
+            $paginationUl.append(`
+                <li class="page-item"><button type="button" class="page-link page-num-btn" data-page="${currentTotalPages}">${currentTotalPages}</button></li>
+            `);
+        }
+
+        const nextDisabled = !hasNextPage && currentPageNumber >= currentTotalPages;
+        $paginationUl.append(`
+            <li class="page-item ${nextDisabled ? 'disabled' : ''}">
+                <button type="button" class="page-link" id="btnPageNext" ${nextDisabled ? 'disabled' : ''} aria-label="Next">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </li>
+        `);
     }
 
-    $paginationUl.on('click', '.page-link', function () {
+    // 6. Pagination Clicks
+    $(document).on('click', '.page-num-btn', function () {
         const page = parseInt($(this).data('page'), 10);
-        if (!page || page < 1 || page > currentTotalPages || page === currentPageNumber) return;
-        currentPageNumber = page;
-        fetchMappings();
+        if (page && page !== currentPageNumber) {
+            currentPageNumber = page;
+            loadMappings();
+        }
     });
 
-    function triggerSearch() {
-        currentSearchTerm = ($searchInput.val() || '').trim();
+    $(document).on('click', '#btnPagePrev', function () {
+        if (currentPageNumber > 1) {
+            currentPageNumber--;
+            loadMappings();
+        }
+    });
+
+    $(document).on('click', '#btnPageNext', function () {
+        if (currentPageNumber < currentTotalPages) {
+            currentPageNumber++;
+            loadMappings();
+        }
+    });
+
+    // 7. Search & Filter Handlers
+    function executeSearch() {
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        currentSearchTerm = $searchInput.val().trim();
         currentPageNumber = 1;
-        fetchMappings();
+        loadMappings();
     }
 
-    $btnSearchSubmit.on('click', triggerSearch);
+    $btnSearchSubmit.on('click', function () {
+        executeSearch();
+    });
+
     $searchInput.on('input', function () {
-        updateFilterResetVisibility();
-        clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(triggerSearch, 350);
+        const val = $(this).val().trim();
+        if (val.length > 0) {
+            $searchClearBtn.show();
+        } else {
+            $searchClearBtn.hide();
+        }
+
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(function () {
+            currentSearchTerm = val;
+            currentPageNumber = 1;
+            loadMappings();
+        }, 350);
     });
+
     $searchInput.on('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(searchDebounceTimer); triggerSearch(); }
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            executeSearch();
+        }
     });
-    $searchClearBtn.on('click', function () { $searchInput.val(''); triggerSearch(); });
-    $btnResetFilters.on('click', function () {
+
+    $searchClearBtn.on('click', function () {
         $searchInput.val('');
-        currentSearchTerm = '';
-        currentPageNumber = 1;
-        fetchMappings();
+        $(this).hide();
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        if (currentSearchTerm !== '') {
+            currentSearchTerm = '';
+            currentPageNumber = 1;
+            loadMappings();
+        }
     });
+
     $pageSizeFilter.on('change', function () {
         currentPageSize = parseInt($(this).val(), 10) || 10;
         currentPageNumber = 1;
-        fetchMappings();
+        loadMappings();
     });
-    $btnRetry.on('click', fetchMappings);
 
-    // Create
+    $btnResetFilters.on('click', function () {
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        $searchInput.val('');
+        $searchClearBtn.hide();
+        currentSearchTerm = '';
+        currentPageSize = 10;
+        $pageSizeFilter.val('10');
+        currentPageNumber = 1;
+        loadMappings();
+    });
+
+    $btnRetry.on('click', function () {
+        loadMappings();
+    });
+
+    // 8. Create Mapping Handlers & Searchable Selectors
+    function createSearchableSelect(config) {
+        const $wrapper = $(config.wrapperSelector);
+        const $input = $(config.inputSelector);
+        const $clearBtn = $(config.clearBtnSelector);
+        const $hiddenId = $(config.hiddenIdSelector);
+        const $dropdown = $(config.dropdownSelector);
+
+        let items = [];
+        let isLoading = false;
+        let currentMatches = [];
+        let highlightedIndex = -1;
+
+        function updateHighlight() {
+            const $options = $dropdown.find('.search-select-option');
+            $options.removeClass('highlighted');
+            if (highlightedIndex >= 0 && highlightedIndex < $options.length) {
+                const $target = $options.eq(highlightedIndex).addClass('highlighted');
+                const container = $dropdown[0];
+                const el = $target[0];
+                if (container && el) {
+                    const top = el.offsetTop;
+                    const bottom = top + el.offsetHeight;
+                    if (top < container.scrollTop) {
+                        container.scrollTop = top;
+                    } else if (bottom > container.scrollTop + container.clientHeight) {
+                        container.scrollTop = bottom - container.clientHeight;
+                    }
+                }
+            }
+        }
+
+        function render(filterText) {
+            if (isLoading) {
+                $dropdown.html(`<div class="search-select-empty">${escapeHtml(config.loadingText)}</div>`).show();
+                currentMatches = [];
+                highlightedIndex = -1;
+                return;
+            }
+
+            const term = (filterText || '').trim().toLowerCase();
+            currentMatches = term === ''
+                ? items
+                : items.filter(function (item) { return config.matchFn(item, term); });
+
+            if (currentMatches.length === 0) {
+                $dropdown.html(`<div class="search-select-empty">${escapeHtml(config.emptyText)}</div>`).show();
+                highlightedIndex = -1;
+                return;
+            }
+
+            const selectedId = parseInt($hiddenId.val(), 10);
+            let html = '';
+            currentMatches.forEach(function (item, idx) {
+                const isSelected = item.id === selectedId ? 'selected' : '';
+                html += `<div class="search-select-option ${isSelected}" data-index="${idx}">${config.renderOptionHtml(item)}</div>`;
+            });
+
+            $dropdown.html(html).show();
+            highlightedIndex = 0;
+            updateHighlight();
+        }
+
+        function selectItem(item) {
+            if (!item) return;
+            $hiddenId.val(item.id);
+            $input.val(config.getLabel(item));
+            $clearBtn.show();
+            $dropdown.hide();
+            highlightedIndex = -1;
+        }
+
+        $input.on('focus', function () {
+            render($hiddenId.val() ? '' : $(this).val());
+        });
+
+        $input.on('input', function () {
+            const val = $(this).val();
+            $hiddenId.val('');
+            if (val.length > 0) {
+                $clearBtn.show();
+            } else {
+                $clearBtn.hide();
+            }
+            render(val);
+        });
+
+        $input.on('keydown', function (e) {
+            const isOpen = $dropdown.is(':visible');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!isOpen) {
+                    render($hiddenId.val() ? '' : $(this).val());
+                    return;
+                }
+                if (currentMatches.length > 0) {
+                    highlightedIndex = (highlightedIndex + 1) % currentMatches.length;
+                    updateHighlight();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen) {
+                    render($hiddenId.val() ? '' : $(this).val());
+                    return;
+                }
+                if (currentMatches.length > 0) {
+                    highlightedIndex = highlightedIndex <= 0 ? currentMatches.length - 1 : highlightedIndex - 1;
+                    updateHighlight();
+                }
+            } else if (e.key === 'Enter') {
+                if (isOpen && highlightedIndex >= 0 && highlightedIndex < currentMatches.length) {
+                    e.preventDefault();
+                    selectItem(currentMatches[highlightedIndex]);
+                }
+            } else if (e.key === 'Escape') {
+                if (isOpen) {
+                    e.stopPropagation();
+                    $dropdown.hide();
+                }
+            }
+        });
+
+        $clearBtn.on('click', function () {
+            $input.val('');
+            $hiddenId.val('');
+            $(this).hide();
+            render('');
+            $input.trigger('focus');
+        });
+
+        $dropdown.on('click', '.search-select-option', function () {
+            const idx = parseInt($(this).data('index'), 10);
+            if (!isNaN(idx) && currentMatches[idx]) {
+                selectItem(currentMatches[idx]);
+            }
+        });
+
+        $(document).on('click', function (e) {
+            if ($wrapper.length && !$(e.target).closest(config.wrapperSelector).length) {
+                $dropdown.hide();
+            }
+        });
+
+        return {
+            setLoading: function (loading, placeholder) {
+                isLoading = loading;
+                $input.val('').prop('disabled', loading).attr('placeholder', placeholder);
+                $hiddenId.val('');
+                $clearBtn.hide();
+                $dropdown.hide();
+            },
+            setItems: function (list, placeholder) {
+                items = Array.isArray(list) ? list : [];
+                isLoading = false;
+                $input.prop('disabled', false).attr('placeholder', placeholder);
+            },
+            setSelected: function (id, label) {
+                if (id) {
+                    $hiddenId.val(id);
+                    $input.val(label || '');
+                    $clearBtn.show();
+                } else {
+                    $hiddenId.val('');
+                    $input.val('');
+                    $clearBtn.hide();
+                }
+                $dropdown.hide();
+            }
+        };
+    }
+
+    function userSelectConfig(prefix, clearBtnId) {
+        return {
+            wrapperSelector: `#${prefix}UserWrapper`,
+            inputSelector: `#${prefix}UserSearch`,
+            clearBtnSelector: `#${clearBtnId}`,
+            hiddenIdSelector: `#${prefix}UserId`,
+            dropdownSelector: `#${prefix}UserDropdown`,
+            loadingText: 'Loading users...',
+            emptyText: 'No matching users found',
+            matchFn: function (u, term) {
+                return (u.name || '').toLowerCase().includes(term) ||
+                       (u.email || '').toLowerCase().includes(term) ||
+                       (u.userName || '').toLowerCase().includes(term);
+            },
+            renderOptionHtml: function (u) {
+                const displayName = escapeHtml(u.name || u.userName || `User #${u.id}`);
+                const email = escapeHtml(u.email || '');
+                return `<div class="fw-semibold text-dark small">${displayName}</div>` +
+                       (email ? `<div class="text-muted" style="font-size: 0.78rem;">${email}</div>` : '');
+            },
+            getLabel: function (u) {
+                return u.email
+                    ? `${u.name || u.userName || 'User'} (${u.email})`
+                    : (u.name || u.userName || `User #${u.id}`);
+            }
+        };
+    }
+
+    function roleSelectConfig(prefix, clearBtnId) {
+        return {
+            wrapperSelector: `#${prefix}RoleWrapper`,
+            inputSelector: `#${prefix}RoleSearch`,
+            clearBtnSelector: `#${clearBtnId}`,
+            hiddenIdSelector: `#${prefix}RoleId`,
+            dropdownSelector: `#${prefix}RoleDropdown`,
+            loadingText: 'Loading roles...',
+            emptyText: 'No matching roles found',
+            matchFn: function (r, term) {
+                return (r.name || '').toLowerCase().includes(term) ||
+                       (r.description || '').toLowerCase().includes(term);
+            },
+            renderOptionHtml: function (r) {
+                const safeName = escapeHtml(r.name || `Role #${r.id}`);
+                const desc = r.description ? escapeHtml(r.description) : '';
+                return `<div class="fw-semibold text-dark small">${safeName}</div>` +
+                       (desc ? `<div class="text-muted" style="font-size: 0.78rem;">${desc}</div>` : '');
+            },
+            getLabel: function (r) {
+                return r.name || `Role #${r.id}`;
+            }
+        };
+    }
+
+    const userSelect = createSearchableSelect(userSelectConfig('createMapping', 'clearUserSearchBtn'));
+    const roleSelect = createSearchableSelect(roleSelectConfig('createMapping', 'clearRoleSearchBtn'));
+    const editUserSelect = createSearchableSelect(userSelectConfig('editMapping', 'clearEditUserSearchBtn'));
+    const editRoleSelect = createSearchableSelect(roleSelectConfig('editMapping', 'clearEditRoleSearchBtn'));
+
+    function loadUsersDropdown(targetSelect, initialSelection) {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        targetSelect.setLoading(true, 'Loading users...');
+
+        $.ajax({
+            url: GET_ALL_USERS_URL,
+            type: 'GET',
+            headers: headers,
+            dataType: 'json',
+            cache: false,
+            success: function (res) {
+                const users = (res && Array.isArray(res.data)) ? res.data : (Array.isArray(res) ? res : []);
+                targetSelect.setItems(users, 'Search user by name, email, or username...');
+                if (initialSelection && initialSelection.id) {
+                    targetSelect.setSelected(initialSelection.id, initialSelection.label);
+                }
+            },
+            error: function (xhr) {
+                console.error('[UserRoleMappings] Users dropdown load error:', xhr);
+                targetSelect.setItems([], 'Failed to load users');
+                if (initialSelection && initialSelection.id) {
+                    targetSelect.setSelected(initialSelection.id, initialSelection.label);
+                }
+            }
+        });
+    }
+
+    function extractRolesList(res) {
+        const dataObj = res && res.data ? res.data : res;
+        return Array.isArray(dataObj) ? dataObj : (dataObj && Array.isArray(dataObj.items) ? dataObj.items : []);
+    }
+
+    function loadRolesDropdown(targetSelect, initialSelection) {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        targetSelect.setLoading(true, 'Loading roles...');
+
+        function applyRoles(res) {
+            targetSelect.setItems(extractRolesList(res), 'Search role by name...');
+            if (initialSelection && initialSelection.id) {
+                targetSelect.setSelected(initialSelection.id, initialSelection.label);
+            }
+        }
+
+        $.ajax({
+            url: GET_ALL_ROLES_URL,
+            type: 'GET',
+            headers: headers,
+            dataType: 'json',
+            cache: false,
+            success: applyRoles,
+            error: function () {
+                $.ajax({
+                    url: GET_ALL_ROLES_FALLBACK_URL,
+                    type: 'GET',
+                    data: { PageNumber: 1, PageSize: 100 },
+                    headers: headers,
+                    dataType: 'json',
+                    cache: false,
+                    success: applyRoles,
+                    error: function (xhr) {
+                        console.error('[UserRoleMappings] Roles dropdown load error:', xhr);
+                        targetSelect.setItems([], 'Failed to load roles');
+                        if (initialSelection && initialSelection.id) {
+                            targetSelect.setSelected(initialSelection.id, initialSelection.label);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     $btnOpenCreate.on('click', function () {
-        $createForm[0].reset();
-        $createUserId.val('');
-        $createRoleId.val('');
         $createAlert.addClass('d-none').text('');
-        createModalInstance?.show();
+        loadUsersDropdown(userSelect);
+        loadRolesDropdown(roleSelect);
+        if (createModalInstance) {
+            createModalInstance.show();
+        }
     });
 
     $createForm.on('submit', function (e) {
         e.preventDefault();
+        $createAlert.addClass('d-none').text('');
+
         const userId = parseInt($createUserId.val(), 10);
         const roleId = parseInt($createRoleId.val(), 10);
-        if (!userId || !roleId) {
-            $createAlert.removeClass('d-none').text('Please select both a User and a Role.');
+
+        if (!userId || userId <= 0) {
+            $createAlert.removeClass('d-none').text('Please search and select a user.');
+            $createUserSearch.trigger('focus');
             return;
         }
-        $createAlert.addClass('d-none');
+
+        if (!roleId || roleId <= 0) {
+            $createAlert.removeClass('d-none').text('Please search and select a role.');
+            $createRoleSearch.trigger('focus');
+            return;
+        }
+
         $btnSubmitCreate.prop('disabled', true);
         $btnSubmitCreateText.text('Saving...');
+
+        const token = getAuthToken();
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const payload = {
+            id: 0,
+            userId: userId,
+            roleId: roleId
+        };
 
         $.ajax({
             url: BASE_MAPPING_URL,
             type: 'POST',
-            contentType: 'application/json',
-            headers: getAuthHeaders(),
-            data: JSON.stringify({ userId, roleId }),
+            data: JSON.stringify(payload),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
                 if (res && res.succeeded === false) {
-                    $createAlert.removeClass('d-none').text(res.message || 'Failed to assign role.');
+                    $createAlert.removeClass('d-none').text(res.message || 'Failed to create user role mapping.');
                     return;
                 }
-                createModalInstance?.hide();
-                showToast(res?.message || 'Role assigned successfully.');
-                fetchMappings();
+                if (createModalInstance) {
+                    createModalInstance.hide();
+                }
+                const successMsg = (res && res.message) ? res.message : 'User role mapping created successfully.';
+                showToast(successMsg, true);
+                currentPageNumber = 1;
+                loadMappings();
             },
             error: function (xhr) {
-                $createAlert.removeClass('d-none').text(xhr.responseJSON?.message || 'Failed to assign role.');
+                let errorMsg = 'Failed to create user role mapping.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                    errorMsg = xhr.responseJSON.errors[firstKey][0] || errorMsg;
+                }
+                $createAlert.removeClass('d-none').text(errorMsg);
             },
             complete: function () {
                 $btnSubmitCreate.prop('disabled', false);
@@ -547,61 +920,94 @@ $(function () {
         });
     });
 
-    // View
-    $tableBody.on('click', '.js-view-mapping', function () {
-        const id = Number($(this).data('id'));
-        const item = allFetchedMappings.find(m => m.id === id);
-        if (!item) return;
-        $('#viewMappingId').text(`#${item.id}`);
-        $('#viewMappingUser').text(getMappingUserDisplay(item));
-        $('#viewMappingRole').text(getMappingRoleDisplay(item));
-        viewModalInstance?.show();
-    });
+    // 9. Update Mapping Handlers
+    $(document).on('click', '.btn-edit-mapping', function () {
+        const id = parseInt($(this).data('id'), 10);
+        const mapping = allFetchedMappings.find(function (m) { return m.id === id; });
+        if (!mapping) return;
 
-    // Edit
-    $tableBody.on('click', '.js-edit-mapping', function () {
-        const id = Number($(this).data('id'));
-        const item = allFetchedMappings.find(m => m.id === id);
-        if (!item) return;
         $editAlert.addClass('d-none').text('');
-        $editMappingId.val(item.id);
-        $editUserId.val(item.userId || '');
-        $editUserSearch.val(getMappingUserDisplay(item));
-        $editRoleId.val(item.roleId || '');
-        $editRoleSearch.val(getMappingRoleDisplay(item));
-        editModalInstance?.show();
+        $editMappingId.val(mapping.id);
+
+        const userLabel = mapping.userEmail
+            ? `${mapping.userName || 'User'} (${mapping.userEmail})`
+            : (mapping.userName || `User #${mapping.userId}`);
+
+        loadUsersDropdown(editUserSelect, { id: mapping.userId, label: userLabel });
+        loadRolesDropdown(editRoleSelect, { id: mapping.roleId, label: mapping.roleName || `Role #${mapping.roleId}` });
+
+        if (editModalInstance) {
+            editModalInstance.show();
+        }
     });
 
     $editForm.on('submit', function (e) {
         e.preventDefault();
+        $editAlert.addClass('d-none').text('');
+
         const id = parseInt($editMappingId.val(), 10);
         const userId = parseInt($editUserId.val(), 10);
         const roleId = parseInt($editRoleId.val(), 10);
-        if (!userId || !roleId) {
-            $editAlert.removeClass('d-none').text('Please select both a User and a Role.');
+
+        if (!userId || userId <= 0) {
+            $editAlert.removeClass('d-none').text('Please search and select a user.');
+            $editUserSearch.trigger('focus');
             return;
         }
-        $editAlert.addClass('d-none');
+
+        if (!roleId || roleId <= 0) {
+            $editAlert.removeClass('d-none').text('Please search and select a role.');
+            $editRoleSearch.trigger('focus');
+            return;
+        }
+
         $btnSubmitEdit.prop('disabled', true);
         $btnSubmitEditText.text('Updating...');
+
+        const token = getAuthToken();
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const payload = {
+            id: id,
+            userId: userId,
+            roleId: roleId
+        };
 
         $.ajax({
             url: BASE_MAPPING_URL,
             type: 'PUT',
-            contentType: 'application/json',
-            headers: getAuthHeaders(),
-            data: JSON.stringify({ id, userId, roleId }),
+            data: JSON.stringify(payload),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
                 if (res && res.succeeded === false) {
-                    $editAlert.removeClass('d-none').text(res.message || 'Failed to update mapping.');
+                    $editAlert.removeClass('d-none').text(res.message || 'Failed to update user role mapping.');
                     return;
                 }
-                editModalInstance?.hide();
-                showToast(res?.message || 'Mapping updated successfully.');
-                fetchMappings();
+                if (editModalInstance) {
+                    editModalInstance.hide();
+                }
+                const successMsg = (res && res.message) ? res.message : 'User role mapping updated successfully.';
+                showToast(successMsg, true);
+                loadMappings();
             },
             error: function (xhr) {
-                $editAlert.removeClass('d-none').text(xhr.responseJSON?.message || 'Failed to update mapping.');
+                let errorMsg = 'Failed to update user role mapping.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                    errorMsg = xhr.responseJSON.errors[firstKey][0] || errorMsg;
+                }
+                $editAlert.removeClass('d-none').text(errorMsg);
             },
             complete: function () {
                 $btnSubmitEdit.prop('disabled', false);
@@ -610,38 +1016,84 @@ $(function () {
         });
     });
 
-    // Delete
-    $tableBody.on('click', '.js-delete-mapping', function () {
-        const id = Number($(this).data('id'));
-        const item = allFetchedMappings.find(m => m.id === id);
-        if (!item) return;
+    // 10. View Mapping Modal Handler
+    $(document).on('click', '.btn-view-mapping', function () {
+        const id = parseInt($(this).data('id'), 10);
+        const mapping = allFetchedMappings.find(function (m) { return m.id === id; });
+        if (!mapping) return;
+
+        $('#viewMappingId').text(`#${mapping.id}`);
+        $('#viewMappingUserName').text(mapping.userName || 'Unknown User');
+        $('#viewMappingUserEmail').text(mapping.userEmail || '—');
+        $('#viewMappingRoleName').text(mapping.roleName || 'Unassigned');
+
+        if (viewModalInstance) {
+            viewModalInstance.show();
+        }
+    });
+
+    // 11. Delete Mapping Handlers
+    $(document).on('click', '.btn-delete-mapping', function () {
+        const id = parseInt($(this).data('id'), 10);
+        const mapping = allFetchedMappings.find(function (m) { return m.id === id; });
+        if (!mapping) return;
+
         pendingDeleteMappingId = id;
-        $('#deleteTargetId').text(`#${item.id}`);
-        $('#deleteTargetUser').text(getMappingUserDisplay(item));
-        $('#deleteTargetRole').text(`Role: ${getMappingRoleDisplay(item)}`);
-        deleteModalInstance?.show();
+        $('#deleteMappingTargetUser').text(mapping.userName || 'Unknown User');
+        $('#deleteMappingTargetRole').text(mapping.roleName || 'Unassigned');
+        $('#deleteMappingTargetId').text(`#${mapping.id}`);
+
+        if (deleteModalInstance) {
+            deleteModalInstance.show();
+        }
     });
 
     $btnConfirmDelete.on('click', function () {
         if (!pendingDeleteMappingId) return;
+
         $btnConfirmDelete.prop('disabled', true);
-        $btnConfirmDeleteText.text('Removing...');
+        $btnConfirmDeleteText.text('Deleting...');
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
 
         $.ajax({
             url: `${BASE_MAPPING_URL}/${pendingDeleteMappingId}`,
             type: 'DELETE',
-            headers: getAuthHeaders(),
+            headers: headers,
+            dataType: 'json',
             success: function (res) {
+                if (deleteModalInstance) {
+                    deleteModalInstance.hide();
+                }
+
                 if (res && res.succeeded === false) {
-                    showToast(res.message || 'Failed to remove mapping.', false);
+                    showToast(res.message || 'Failed to delete user role mapping.', false);
                     return;
                 }
-                deleteModalInstance?.hide();
-                showToast(res?.message || 'Mapping removed successfully.');
-                fetchMappings();
+
+                const successMsg = (res && res.message) ? res.message : 'User role mapping deleted successfully.';
+                showToast(successMsg, true);
+
+                if (allFetchedMappings.length === 1 && currentPageNumber > 1) {
+                    currentPageNumber--;
+                }
+                loadMappings();
             },
             error: function (xhr) {
-                showToast(xhr.responseJSON?.message || 'Failed to remove mapping.', false);
+                if (deleteModalInstance) {
+                    deleteModalInstance.hide();
+                }
+                let errorMsg = 'Failed to delete user role mapping.';
+                if (xhr.status === 401) {
+                    errorMsg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMsg = xhr.responseJSON.message;
+                }
+                showToast(errorMsg, false);
             },
             complete: function () {
                 $btnConfirmDelete.prop('disabled', false);
@@ -651,7 +1103,7 @@ $(function () {
         });
     });
 
+    // Initial Load
     resolvePermissions();
-    loadUsersAndRoles();
-    fetchMappings();
+    loadMappings();
 });
