@@ -188,22 +188,51 @@ $(function () {
         });
     }
 
-    function bindSearchCombo($input, $hiddenId, $dropdown, getItemsFn, formatLabelFn) {
+    function bindSearchCombo($input, $hiddenId, $dropdown, getItemsFn, formatLabelFn, renderOptionHtmlFn) {
+        let filteredItems = [];
+        let activeIndex = -1;
+
+        function selectItem(item) {
+            if (!item) return;
+            $hiddenId.val(item.id);
+            $input.val(formatLabelFn(item));
+            $dropdown.removeClass('show');
+            activeIndex = -1;
+        }
+
+        function setActiveIndex(idx) {
+            const $options = $dropdown.find('.combo-option');
+            if (!$options.length) {
+                activeIndex = -1;
+                return;
+            }
+            if (idx < 0) idx = $options.length - 1;
+            if (idx >= $options.length) idx = 0;
+            activeIndex = idx;
+            $options.removeClass('active');
+            const $active = $options.eq(activeIndex).addClass('active');
+            if ($active.length && $active[0].scrollIntoView) {
+                $active[0].scrollIntoView({ block: 'nearest' });
+            }
+        }
+
         function renderDropdown(query) {
             const q = (query || '').trim().toLowerCase();
-            const items = getItemsFn().filter(item => formatLabelFn(item).toLowerCase().includes(q));
+            filteredItems = getItemsFn().filter(item => formatLabelFn(item).toLowerCase().includes(q)).slice(0, 50);
+            activeIndex = filteredItems.length > 0 ? 0 : -1;
             $dropdown.empty();
-            if (!items.length) {
+
+            if (!filteredItems.length) {
                 $dropdown.append('<li class="px-3 py-2 small text-muted">No matches found</li>');
             } else {
-                items.slice(0, 50).forEach(item => {
-                    const label = formatLabelFn(item);
-                    const $li = $(`<li class="combo-option" data-id="${item.id}"><span>${escapeHtml(label)}</span></li>`);
+                filteredItems.forEach((item, idx) => {
+                    const $li = $(`<li class="combo-option ${idx === 0 ? 'active' : ''}" data-index="${idx}">${renderOptionHtmlFn(item)}</li>`);
+                    $li.on('mouseenter', function () {
+                        setActiveIndex(idx);
+                    });
                     $li.on('mousedown', function (e) {
                         e.preventDefault();
-                        $hiddenId.val(item.id);
-                        $input.val(label);
-                        $dropdown.removeClass('show');
+                        selectItem(item);
                     });
                     $dropdown.append($li);
                 });
@@ -216,6 +245,31 @@ $(function () {
             $hiddenId.val('');
             renderDropdown($input.val());
         });
+        $input.on('keydown', function (e) {
+            if (!$dropdown.hasClass('show')) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    renderDropdown($input.val());
+                }
+                return;
+            }
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActiveIndex(activeIndex + 1);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActiveIndex(activeIndex - 1);
+            } else if (e.key === 'Enter') {
+                if (filteredItems.length > 0) {
+                    e.preventDefault();
+                    const chosen = activeIndex >= 0 ? filteredItems[activeIndex] : filteredItems[0];
+                    selectItem(chosen);
+                }
+            } else if (e.key === 'Escape') {
+                $dropdown.removeClass('show');
+                activeIndex = -1;
+            }
+        });
         $input.on('blur', function () {
             setTimeout(() => $dropdown.removeClass('show'), 150);
         });
@@ -227,14 +281,24 @@ $(function () {
         return `${name}${email}`.trim();
     }
 
+    function renderUserOptionHtml(u) {
+        const name = escapeHtml(u.name || u.fullName || u.userName || '');
+        const email = escapeHtml(u.email || u.userName || '');
+        return `<div class="combo-option-title">${name}</div>${email ? `<div class="combo-option-sub">${email}</div>` : ''}`;
+    }
+
     function getRoleLabel(r) {
         return r.name || '';
     }
 
-    bindSearchCombo($createUserSearch, $createUserId, $createUserDropdown, () => allUsers, getUserLabel);
-    bindSearchCombo($createRoleSearch, $createRoleId, $createRoleDropdown, () => allRoles, getRoleLabel);
-    bindSearchCombo($editUserSearch, $editUserId, $editUserDropdown, () => allUsers, getUserLabel);
-    bindSearchCombo($editRoleSearch, $editRoleId, $editRoleDropdown, () => allRoles, getRoleLabel);
+    function renderRoleOptionHtml(r) {
+        return `<div class="combo-option-title">${escapeHtml(r.name || '')}</div>`;
+    }
+
+    bindSearchCombo($createUserSearch, $createUserId, $createUserDropdown, () => allUsers, getUserLabel, renderUserOptionHtml);
+    bindSearchCombo($createRoleSearch, $createRoleId, $createRoleDropdown, () => allRoles, getRoleLabel, renderRoleOptionHtml);
+    bindSearchCombo($editUserSearch, $editUserId, $editUserDropdown, () => allUsers, getUserLabel, renderUserOptionHtml);
+    bindSearchCombo($editRoleSearch, $editRoleId, $editRoleDropdown, () => allRoles, getRoleLabel, renderRoleOptionHtml);
 
     function setViewState(state, errMsg) {
         $table.addClass('d-none');
