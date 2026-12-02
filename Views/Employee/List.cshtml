@@ -112,34 +112,7 @@
         background-color: #f8fafc;
     }
 
-    /* Pagination controls */
-    .pagination-custom .page-link {
-        color: #475569;
-        border: 1px solid #e2e8f0;
-        padding: 0.45rem 0.85rem;
-        font-size: 0.85rem;
-        font-weight: 600;
-        border-radius: 8px;
-        margin: 0 2px;
-        transition: all 0.2s ease;
-    }
-    .pagination-custom .page-link:hover {
-        background-color: #eff6ff;
-        color: var(--dash-primary-blue);
-        border-color: #bfdbfe;
-    }
-    .pagination-custom .page-item.active .page-link {
-        background-color: var(--dash-primary-blue);
-        border-color: var(--dash-primary-blue);
-        color: #ffffff;
-        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
-    }
-    .pagination-custom .page-item.disabled .page-link {
-        color: #cbd5e1;
-        background-color: #f8fafc;
-        border-color: #f1f5f9;
-        cursor: not-allowed;
-    }
+    /* Pagination controls inherit from dashboard.css .pagination-custom */
 </style>
 
 <!-- Page Root Container -->
@@ -285,11 +258,9 @@
 
         <!-- Card Footer Toolbar with Pagination -->
         <div class="dash-card-footer">
-            <div class="d-flex align-items-center gap-2">
-                <span id="employeeTableCountSummary" class="fw-semibold text-muted">Loading count...</span>
-            </div>
-            <nav id="employeePaginationNav" aria-label="Employee navigation" class="d-none">
-                <ul class="pagination pagination-custom pagination-sm mb-0" id="employeePaginationUl">
+            <span id="employeeTableCountSummary" class="small text-muted">Loading count...</span>
+            <nav id="employeePaginationNav" aria-label="Employee navigation">
+                <ul class="pagination-custom mb-0" id="employeePaginationUl">
                     <!-- Populated via employee.js -->
                 </ul>
             </nav>
