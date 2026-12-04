@@ -15,17 +15,20 @@
         margin-bottom: 1.5rem;
     }
 
-    .role-combobox {
+    .role-combobox,
+    .company-combobox {
         position: relative;
         flex: 1 1 340px;
         max-width: 480px;
     }
 
-    .role-input-wrap {
+    .role-input-wrap,
+    .company-input-wrap {
         position: relative;
     }
 
-    .role-input-wrap .search-icon {
+    .role-input-wrap .search-icon,
+    .company-input-wrap .search-icon {
         position: absolute;
         left: 14px;
         top: 50%;
@@ -35,7 +38,8 @@
         pointer-events: none;
     }
 
-    .role-input-wrap input {
+    .role-input-wrap input,
+    .company-input-wrap input {
         padding-left: 2.5rem;
         padding-right: 2.25rem;
         height: 44px;
@@ -48,13 +52,20 @@
         width: 100%;
     }
 
-    .role-input-wrap input:focus {
+    .role-input-wrap input:disabled {
+        background-color: #f8fafc;
+        cursor: not-allowed;
+    }
+
+    .role-input-wrap input:focus,
+    .company-input-wrap input:focus {
         border-color: #3b82f6;
         box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
         outline: none;
     }
 
-    .role-clear-btn {
+    .role-clear-btn,
+    .company-clear-btn {
         position: absolute;
         right: 12px;
         top: 50%;
@@ -68,11 +79,13 @@
         line-height: 1;
     }
 
-    .role-clear-btn:hover {
+    .role-clear-btn:hover,
+    .company-clear-btn:hover {
         color: #ef4444;
     }
 
-    .role-dropdown {
+    .role-dropdown,
+    .company-dropdown {
         position: absolute;
         top: calc(100% + 4px);
         left: 0;
@@ -90,11 +103,13 @@
         margin: 0;
     }
 
-    .role-dropdown.show {
+    .role-dropdown.show,
+    .company-dropdown.show {
         display: block;
     }
 
-    .role-option {
+    .role-option,
+    .company-option {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -108,25 +123,30 @@
     }
 
     .role-option:hover,
-    .role-option.active {
+    .role-option.active,
+    .company-option:hover,
+    .company-option.active {
         background-color: #eff6ff;
         color: #1d4ed8;
     }
 
-    .role-option.selected {
+    .role-option.selected,
+    .company-option.selected {
         font-weight: 600;
         background-color: #dbeafe;
         color: #1e40af;
     }
 
-    .role-empty {
+    .role-empty,
+    .company-empty {
         padding: 0.65rem 0.75rem;
         font-size: 0.85rem;
         color: #64748b;
         text-align: center;
     }
 
-    .selected-role-pill {
+    .selected-role-pill,
+    .selected-company-pill {
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
@@ -313,8 +333,38 @@
         </div>
     </div>
 
-    <!-- Role Search Card -->
+    <!-- Company & Role Search Card -->
     <div class="roleperm-filter-card">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
+            <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
+                <div class="company-combobox" id="companySearchCombobox">
+                    <input type="hidden" id="selectedCompanyId" value="" />
+                    <div class="company-input-wrap">
+                        <i class="bi bi-building search-icon"></i>
+                        <input type="text"
+                               id="companySearchInput"
+                               placeholder="Search and select a company..."
+                               autocomplete="off"
+                               role="combobox"
+                               aria-expanded="false"
+                               aria-autocomplete="list"
+                               aria-controls="companySearchDropdown" />
+                        <button type="button" class="company-clear-btn" id="clearCompanySearchBtn" title="Clear selected company">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                    <ul class="company-dropdown" id="companySearchDropdown" role="listbox"></ul>
+                </div>
+
+                <div id="selectedCompanyBadgeWrap" class="d-none">
+                    <span class="selected-company-pill">
+                        <i class="bi bi-building-fill"></i>
+                        <span id="selectedCompanyBadgeText">Company</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
                 <div class="role-combobox" id="roleSearchCombobox">
@@ -323,8 +373,9 @@
                         <i class="bi bi-search search-icon"></i>
                         <input type="text"
                                id="roleSearchInput"
-                               placeholder="Search and select a role..."
+                               placeholder="Select a company first..."
                                autocomplete="off"
+                               disabled
                                role="combobox"
                                aria-expanded="false"
                                aria-autocomplete="list"
@@ -378,8 +429,8 @@
                     <div class="dash-state-icon-circle icon-empty mb-3">
                         <i class="bi bi-shield-check text-primary fs-3"></i>
                     </div>
-                    <h5 class="fw-bold text-dark mb-1">Select a Role</h5>
-                    <p class="text-muted small mb-0">Use the Role search box above to choose a role and load its menu permissions.</p>
+                    <h5 class="fw-bold text-dark mb-1">Select a Company &amp; Role</h5>
+                    <p class="text-muted small mb-0">Search and select a company above, then choose a role to load its menu permissions.</p>
                 </div>
 
                 <!-- Loading State -->
