@@ -59,6 +59,11 @@ public class MenuPermissionFilter : IActionFilter
             return;
         }
 
+        if (IsSuperAdmin(request, token))
+        {
+            return;
+        }
+
         if (!SidebarMenuCookieHelper.TryGetSidebarMenusJson(request.Cookies, out var decodedJson) ||
             string.IsNullOrWhiteSpace(decodedJson))
         {
@@ -108,5 +113,67 @@ public class MenuPermissionFilter : IActionFilter
 
     public void OnActionExecuted(ActionExecutedContext context)
     {
+    }
+
+    private static bool IsSuperAdmin(HttpRequest request, string token)
+    {
+        if (TryIsSuperAdminFromJwt(token, out var fromJwt))
+        {
+            return fromJwt;
+        }
+
+        return string.Equals(
+            request.Cookies["rigidpro_is_super_admin"],
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryIsSuperAdminFromJwt(string token, out bool isSuperAdmin)
+    {
+        isSuperAdmin = false;
+        var parts = token.Split('.');
+        if (parts.Length != 3)
+        {
+            return false;
+        }
+
+        try
+        {
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            switch (payload.Length % 4)
+            {
+                case 2: payload += "=="; break;
+                case 3: payload += "="; break;
+            }
+
+            var bytes = Convert.FromBase64String(payload);
+            using var doc = JsonDocument.Parse(bytes);
+
+            if (doc.RootElement.TryGetProperty("IsSuperAdmin", out var el) ||
+                doc.RootElement.TryGetProperty("isSuperAdmin", out el))
+            {
+                if (el.ValueKind == JsonValueKind.True)
+                {
+                    isSuperAdmin = true;
+                    return true;
+                }
+                if (el.ValueKind == JsonValueKind.False)
+                {
+                    isSuperAdmin = false;
+                    return true;
+                }
+                if (el.ValueKind == JsonValueKind.String)
+                {
+                    isSuperAdmin = string.Equals(el.GetString(), "true", StringComparison.OrdinalIgnoreCase);
+                    return true;
+                }
+            }
+        }
+        catch
+        {
+            // Ignore malformed token payload
+        }
+
+        return false;
     }
 }

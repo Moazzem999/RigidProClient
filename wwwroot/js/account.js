@@ -40,30 +40,49 @@ $(function () {
         return $('<div>').text(str).html();
     }
 
-    function extractRoleId(data, user, token) {
+    function decodeJwtClaims(token) {
+        if (!token || token.split('.').length !== 3) return {};
+        try {
+            const base64Url = token.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            }).join(''));
+            return JSON.parse(jsonPayload) || {};
+        } catch (e) {
+            console.warn('JWT decode error:', e);
+            return {};
+        }
+    }
+
+    function parseNullableInt(val) {
+        if (val == null || val === '') return null;
+        const parsed = parseInt(val, 10);
+        return isNaN(parsed) ? null : parsed;
+    }
+
+    function parseBooleanFlag(val) {
+        if (val === true || val === 1) return true;
+        if (typeof val === 'string') {
+            return val.trim().toLowerCase() === 'true';
+        }
+        return false;
+    }
+
+    function extractRoleId(data, user, claims) {
         const directId = user.roleId ?? user.RoleId ?? data.roleId ?? data.RoleId;
-        if (directId != null && directId !== '') {
-            const parsed = parseInt(directId, 10);
-            if (!isNaN(parsed)) return parsed;
+        const parsedDirect = parseNullableInt(directId);
+        if (parsedDirect !== null) return parsedDirect;
+
+        return parseNullableInt(claims.RoleId ?? claims.roleId ?? claims.roleid);
+    }
+
+    function extractIsSuperAdmin(data, user, claims) {
+        const directFlag = user.isSuperAdmin ?? user.IsSuperAdmin ?? data.isSuperAdmin ?? data.IsSuperAdmin;
+        if (directFlag !== undefined && directFlag !== null && directFlag !== '') {
+            return parseBooleanFlag(directFlag);
         }
-        if (token && token.split('.').length === 3) {
-            try {
-                const base64Url = token.split('.')[1];
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
-                    return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-                }).join(''));
-                const claims = JSON.parse(jsonPayload);
-                const claimRoleId = claims.RoleId ?? claims.roleId ?? claims.roleid;
-                if (claimRoleId != null && claimRoleId !== '') {
-                    const parsed = parseInt(claimRoleId, 10);
-                    if (!isNaN(parsed)) return parsed;
-                }
-            } catch (e) {
-                console.warn('JWT decode error:', e);
-            }
-        }
-        return null;
+        return parseBooleanFlag(claims.IsSuperAdmin ?? claims.isSuperAdmin);
     }
 
     function clearSidebarMenuCookies() {
@@ -92,9 +111,25 @@ $(function () {
         }
     }
 
-    function fetchAndStoreSidebarMenus(roleId, token, expiresIn) {
+    function extractApiArray(res) {
+        if (res && res.succeeded !== false && Array.isArray(res.data)) {
+            return res.data;
+        }
+        return Array.isArray(res) ? res : [];
+    }
+
+    function saveRolePermissions(enrichedPerms) {
+        try {
+            localStorage.setItem('rigidpro_role_permissions', JSON.stringify(enrichedPerms));
+        } catch (storageEx) {
+            console.warn('LocalStorage permissions error:', storageEx);
+        }
+    }
+
+    function fetchAndStoreSidebarMenus(roleId, isSuperAdmin, token, expiresIn) {
         const deferred = $.Deferred();
-        if (!roleId || !token) {
+        if (!token || (!isSuperAdmin && !roleId)) {
+            saveRolePermissions([]);
             writeSidebarMenuCookies([], expiresIn);
             deferred.resolve();
             return deferred.promise();
@@ -105,15 +140,6 @@ $(function () {
             'Authorization': `Bearer ${token}`
         };
 
-        const permsReq = $.ajax({
-            url: `${apiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/${roleId}`,
-            type: 'GET',
-            dataType: 'json',
-            headers: headers,
-            cache: false,
-            timeout: 10000
-        });
-
         const menusReq = $.ajax({
             url: `${apiBaseUrl}/api/SecurityManu/GetAllSecurityManus`,
             type: 'GET',
@@ -123,18 +149,68 @@ $(function () {
             timeout: 10000
         });
 
+        if (isSuperAdmin) {
+            menusReq
+                .done(function (menusRes) {
+                    const allMenus = extractApiArray(menusRes).filter(function (m) {
+                        return m && m.id != null && m.isActive !== false;
+                    });
+
+                    const enrichedPerms = allMenus.map(function (m) {
+                        return {
+                            id: 0,
+                            roleId: null,
+                            securityManuId: m.id,
+                            controllerName: m.controllerName || '',
+                            actionName: m.actionName || '',
+                            isView: true,
+                            isInsert: true,
+                            isModify: true,
+                            isDelete: true,
+                            isReport: true
+                        };
+                    });
+
+                    saveRolePermissions(enrichedPerms);
+
+                    const compactMenus = allMenus
+                        .map(function (m) {
+                            return {
+                                id: m.id,
+                                p: m.parentManuId != null ? m.parentManuId : null,
+                                n: m.manuName || '',
+                                c: m.controllerName || '',
+                                a: m.actionName || '',
+                                i: m.icon || '',
+                                s: m.sort != null ? m.sort : 0
+                            };
+                        })
+                        .sort(function (a, b) { return (a.s || 0) - (b.s || 0); });
+
+                    writeSidebarMenuCookies(compactMenus, expiresIn);
+                    deferred.resolve();
+                })
+                .fail(function (err) {
+                    console.warn('SuperAdmin sidebar menu load error after login:', err);
+                    deferred.resolve();
+                });
+
+            return deferred.promise();
+        }
+
+        const permsReq = $.ajax({
+            url: `${apiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/${roleId}`,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            cache: false,
+            timeout: 10000
+        });
+
         $.when(permsReq, menusReq)
             .done(function (permsResult, menusResult) {
-                const permsRes = permsResult[0];
-                const menusRes = menusResult[0];
-
-                const perms = (permsRes && permsRes.succeeded !== false && Array.isArray(permsRes.data))
-                    ? permsRes.data
-                    : (Array.isArray(permsRes) ? permsRes : []);
-
-                const allMenus = (menusRes && menusRes.succeeded !== false && Array.isArray(menusRes.data))
-                    ? menusRes.data
-                    : (Array.isArray(menusRes) ? menusRes : []);
+                const perms = extractApiArray(permsResult[0]);
+                const allMenus = extractApiArray(menusResult[0]);
 
                 const menuById = {};
                 allMenus.forEach(function (m) {
@@ -159,11 +235,7 @@ $(function () {
                     };
                 });
 
-                try {
-                    localStorage.setItem('rigidpro_role_permissions', JSON.stringify(enrichedPerms));
-                } catch (storageEx) {
-                    console.warn('LocalStorage permissions error:', storageEx);
-                }
+                saveRolePermissions(enrichedPerms);
 
                 const compactMenus = perms
                     .filter(function (p) { return p && p.isView === true; })
@@ -233,18 +305,31 @@ $(function () {
                         const user = data.user || {};
                         const token = data.token || '';
                         const expiresIn = data.expiresIn ? data.expiresIn * 60 : 1800;
+                        const claims = decodeJwtClaims(token);
 
-                        // Extract user displayName and displayEmail from API response
-                        const displayName = user.name || user.Name || user.userName || user.UserName || userName;
-                        const displayEmail = user.email || user.Email || '';
+                        // Extract SaaS user context from API response and JWT claims
+                        const displayName = user.name || user.Name || user.userName || user.UserName || claims.unique_name || userName;
+                        const displayEmail = user.email || user.Email || claims.email || '';
+                        const isSuperAdmin = extractIsSuperAdmin(data, user, claims);
+                        const roleId = extractRoleId(data, user, claims);
+                        const roleName = user.roleName ?? user.RoleName ?? claims.RoleName ?? claims.roleName ?? '';
+                        const employeeId = parseNullableInt(user.employeeId ?? user.EmployeeId ?? claims.EmployeeId ?? claims.employeeId);
+                        const companyId = parseNullableInt(user.companyId ?? user.CompanyId ?? claims.CompanyId ?? claims.companyId);
+                        const companyName = user.companyName ?? user.CompanyName ?? '';
 
-                        // Cache token & user in localStorage
+                        // Cache token & SaaS user context in localStorage
                         if (token) {
                             try {
                                 localStorage.setItem('token', token);
                                 localStorage.setItem('user', JSON.stringify(user));
                                 localStorage.setItem('userDisplayName', displayName);
                                 localStorage.setItem('userDisplayEmail', displayEmail);
+                                localStorage.setItem('isSuperAdmin', String(isSuperAdmin));
+                                localStorage.setItem('roleId', roleId !== null ? String(roleId) : '');
+                                localStorage.setItem('roleName', roleName || '');
+                                localStorage.setItem('employeeId', employeeId !== null ? String(employeeId) : '');
+                                localStorage.setItem('companyId', companyId !== null ? String(companyId) : '');
+                                localStorage.setItem('companyName', companyName || '');
                             } catch (storageEx) {
                                 console.warn('LocalStorage error:', storageEx);
                             }
@@ -254,11 +339,11 @@ $(function () {
                             document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=${expiresIn}; SameSite=Lax`;
                             document.cookie = `userDisplayName=${encodeURIComponent(displayName)}; path=/; max-age=${expiresIn}; SameSite=Lax`;
                             document.cookie = `userDisplayEmail=${encodeURIComponent(displayEmail)}; path=/; max-age=${expiresIn}; SameSite=Lax`;
+                            document.cookie = `rigidpro_is_super_admin=${isSuperAdmin ? 'true' : 'false'}; path=/; max-age=${expiresIn}; SameSite=Lax`;
                         }
 
-                        // Fetch role sidebar permissions once on login, store in cookie, then redirect
-                        const roleId = extractRoleId(data, user, token);
-                        fetchAndStoreSidebarMenus(roleId, token, expiresIn).always(function () {
+                        // Fetch role/SuperAdmin sidebar permissions once on login, store in cookie, then redirect
+                        fetchAndStoreSidebarMenus(roleId, isSuperAdmin, token, expiresIn).always(function () {
                             window.location.href = '/Dashboard';
                         });
                     } else {

@@ -320,6 +320,7 @@
                         <li class="px-3 py-2 border-bottom">
                             <div class="fw-bold text-dark" id="userDisplayName">@(ViewBag.UserDisplayName ?? "")</div>
                             <small class="text-muted text-truncate d-block" id="userDisplayEmail">@(ViewBag.UserDisplayEmail ?? "")</small>
+                            <small class="text-muted text-truncate d-none mt-1" id="userSaasContext"></small>
                         </li>
                         <li>
                             <button type="button" class="dropdown-item py-2 small text-danger" onclick="logoutDashboard()">
@@ -346,29 +347,35 @@
         function populateUserProfile() {
             let name = localStorage.getItem('userDisplayName') || '';
             let email = localStorage.getItem('userDisplayEmail') || '';
+            let isSuperAdmin = localStorage.getItem('isSuperAdmin') === 'true';
+            let companyName = localStorage.getItem('companyName') || '';
+            let roleName = localStorage.getItem('roleName') || '';
 
             // If not found in standalone keys, inspect stored user JSON object
-            if (!name || !email) {
-                const userJson = localStorage.getItem('user');
-                if (userJson) {
-                    try {
-                        const user = JSON.parse(userJson);
-                        if (!name) name = user.name || user.Name || user.userName || user.UserName || '';
-                        if (!email) email = user.email || user.Email || '';
-                    } catch (e) {
-                        console.warn('Error reading stored user', e);
-                    }
+            const userJson = localStorage.getItem('user');
+            if (userJson) {
+                try {
+                    const user = JSON.parse(userJson);
+                    if (!name) name = user.name || user.Name || user.userName || user.UserName || '';
+                    if (!email) email = user.email || user.Email || '';
+                    if (!isSuperAdmin) isSuperAdmin = user.isSuperAdmin === true || String(user.isSuperAdmin || user.IsSuperAdmin || '').toLowerCase() === 'true';
+                    if (!companyName) companyName = user.companyName || user.CompanyName || '';
+                    if (!roleName) roleName = user.roleName || user.RoleName || '';
+                } catch (e) {
+                    console.warn('Error reading stored user', e);
                 }
             }
 
             // Fallback: decode JWT payload if available
-            if (!name || !email) {
+            if (!name || !email || (!isSuperAdmin && !roleName)) {
                 const token = localStorage.getItem('token');
                 if (token && token.includes('.')) {
                     try {
                         const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
                         if (!name) name = payload.unique_name || payload.name || payload.sub || '';
                         if (!email) email = payload.email || '';
+                        if (!isSuperAdmin && payload.IsSuperAdmin) isSuperAdmin = String(payload.IsSuperAdmin).toLowerCase() === 'true';
+                        if (!roleName && payload.RoleName) roleName = payload.RoleName;
                     } catch (e) {}
                 }
             }
@@ -381,6 +388,19 @@
             const emailEl = document.getElementById('userDisplayEmail');
             if (emailEl && email) {
                 emailEl.textContent = email;
+            }
+
+            const saasContextEl = document.getElementById('userSaasContext');
+            if (saasContextEl) {
+                if (isSuperAdmin) {
+                    saasContextEl.textContent = 'Super Admin';
+                    saasContextEl.classList.remove('d-none');
+                } else if (companyName || roleName) {
+                    saasContextEl.textContent = [companyName, roleName].filter(Boolean).join(' • ');
+                    saasContextEl.classList.remove('d-none');
+                } else {
+                    saasContextEl.classList.add('d-none');
+                }
             }
 
             // Update avatar initials
@@ -453,11 +473,18 @@
                 localStorage.removeItem('user');
                 localStorage.removeItem('userDisplayName');
                 localStorage.removeItem('userDisplayEmail');
+                localStorage.removeItem('isSuperAdmin');
+                localStorage.removeItem('roleId');
+                localStorage.removeItem('roleName');
+                localStorage.removeItem('employeeId');
+                localStorage.removeItem('companyId');
+                localStorage.removeItem('companyName');
                 localStorage.removeItem('rigidpro_role_permissions');
                 document.cookie = "token=; path=/; max-age=0";
                 document.cookie = "rigidpro_token=; path=/; max-age=0";
                 document.cookie = "userDisplayName=; path=/; max-age=0";
                 document.cookie = "userDisplayEmail=; path=/; max-age=0";
+                document.cookie = "rigidpro_is_super_admin=; path=/; max-age=0";
                 document.cookie = "rigidpro_sidebar_menus=; path=/; max-age=0";
                 document.cookie = "rigidpro_sidebar_menus_count=; path=/; max-age=0";
                 for (let i = 0; i < 20; i++) {

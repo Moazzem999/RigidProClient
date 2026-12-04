@@ -49,6 +49,52 @@ window.RigidProPermissions = (function () {
         return token;
     }
 
+    function decodeJwtClaims(token) {
+        if (!token || token.split('.').length !== 3) return {};
+        try {
+            const base64Url = token.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            }).join(''));
+            return JSON.parse(jsonPayload) || {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function parseBooleanFlag(val) {
+        if (val === true || val === 1) return true;
+        if (typeof val === 'string') {
+            return val.trim().toLowerCase() === 'true';
+        }
+        return false;
+    }
+
+    function isCurrentUserSuperAdmin() {
+        try {
+            const userRaw = localStorage.getItem('user');
+            if (userRaw) {
+                const user = JSON.parse(userRaw);
+                const flag = user.isSuperAdmin ?? user.IsSuperAdmin;
+                if (flag !== undefined && flag !== null && flag !== '') {
+                    return parseBooleanFlag(flag);
+                }
+            }
+            const storedFlag = localStorage.getItem('isSuperAdmin');
+            if (storedFlag !== null && storedFlag !== '') {
+                return parseBooleanFlag(storedFlag);
+            }
+        } catch (e) {}
+
+        const claims = decodeJwtClaims(getAuthToken());
+        if (claims.IsSuperAdmin !== undefined || claims.isSuperAdmin !== undefined) {
+            return parseBooleanFlag(claims.IsSuperAdmin ?? claims.isSuperAdmin);
+        }
+
+        return getCookieValue('rigidpro_is_super_admin').toLowerCase() === 'true';
+    }
+
     function getCurrentUserRoleId() {
         try {
             const userRaw = localStorage.getItem('user');
@@ -62,21 +108,11 @@ window.RigidProPermissions = (function () {
             }
         } catch (e) {}
 
-        const token = getAuthToken();
-        if (token && token.split('.').length === 3) {
-            try {
-                const base64Url = token.split('.')[1];
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
-                    return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-                }).join(''));
-                const claims = JSON.parse(jsonPayload);
-                const claimRoleId = claims.RoleId ?? claims.roleId ?? claims.roleid;
-                if (claimRoleId != null && claimRoleId !== '') {
-                    const parsed = parseInt(claimRoleId, 10);
-                    if (!isNaN(parsed)) return parsed;
-                }
-            } catch (e) {}
+        const claims = decodeJwtClaims(getAuthToken());
+        const claimRoleId = claims.RoleId ?? claims.roleId ?? claims.roleid;
+        if (claimRoleId != null && claimRoleId !== '') {
+            const parsed = parseInt(claimRoleId, 10);
+            if (!isNaN(parsed)) return parsed;
         }
         return null;
     }
@@ -124,6 +160,16 @@ window.RigidProPermissions = (function () {
                 isModify: Boolean(p && p.isModify),
                 isDelete: Boolean(p && p.isDelete)
             };
+        }
+
+        if (isCurrentUserSuperAdmin()) {
+            onChange({
+                isView: true,
+                isInsert: true,
+                isModify: true,
+                isDelete: true
+            });
+            return;
         }
 
         try {
@@ -174,6 +220,7 @@ window.RigidProPermissions = (function () {
 
     return {
         resolvePagePermissions: resolvePagePermissions,
-        toggleButtonVisibility: toggleButtonVisibility
+        toggleButtonVisibility: toggleButtonVisibility,
+        isSuperAdmin: isCurrentUserSuperAdmin
     };
 })();

@@ -73,6 +73,7 @@ public class AccountController : Controller
         Response.Cookies.Delete("token");
         Response.Cookies.Delete("userDisplayName");
         Response.Cookies.Delete("userDisplayEmail");
+        Response.Cookies.Delete("rigidpro_is_super_admin");
         RigidProClient.Filters.SidebarMenuCookieHelper.DeleteSidebarMenuCookies(Response.Cookies);
         return RedirectToAction("Login", "Account");
     }
