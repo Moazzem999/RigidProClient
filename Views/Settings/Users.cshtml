@@ -800,7 +800,7 @@
                                required />
                     </div>
 
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label for="editUserEmail" class="form-label small fw-bold text-dark mb-1">
                             Email <span class="text-danger">*</span>
                         </label>
@@ -811,6 +811,19 @@
                                maxlength="150"
                                placeholder="e.g. mahfuz@gmail.com"
                                required />
+                    </div>
+
+                    <div class="mb-2 d-none" id="editUserPasswordGroup">
+                        <label for="editUserPassword" class="form-label small fw-bold text-dark mb-1">
+                            New Password
+                        </label>
+                        <input type="password"
+                               class="form-control rounded-3"
+                               id="editUserPassword"
+                               name="Password"
+                               maxlength="100"
+                               placeholder="Leave blank to keep current password"
+                               autocomplete="new-password" />
                     </div>
                 </div>
 

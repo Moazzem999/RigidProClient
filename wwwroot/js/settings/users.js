@@ -83,6 +83,8 @@ $(function () {
     const $editName = $('#editUserName');
     const $editUsername = $('#editUserUsername');
     const $editEmail = $('#editUserEmail');
+    const $editPasswordGroup = $('#editUserPasswordGroup');
+    const $editPassword = $('#editUserPassword');
     const $btnSubmitEdit = $('#btnSubmitEditUser');
     const $btnSubmitEditText = $('#btnSubmitEditText');
 
@@ -867,6 +869,12 @@ $(function () {
         $editName.val(user.name || '');
         $editUsername.val(user.userName || '');
         $editEmail.val(user.email || '');
+        $editPassword.val('');
+
+        const isSuperAdmin = window.RigidProPermissions &&
+            typeof window.RigidProPermissions.isSuperAdmin === 'function' &&
+            window.RigidProPermissions.isSuperAdmin();
+        $editPasswordGroup.toggleClass('d-none', !isSuperAdmin);
 
         if (editModalInstance) {
             editModalInstance.show();
@@ -882,6 +890,7 @@ $(function () {
         const name = $editName.val().trim();
         const userName = $editUsername.val().trim();
         const email = $editEmail.val().trim();
+        const password = $editPassword.val() || '';
 
         if (!name) {
             $editAlert.removeClass('d-none').text('Please enter a full name.');
@@ -913,10 +922,11 @@ $(function () {
 
         const payload = {
             id: id,
-            companyId: currentCompany ? currentCompany.id : null,
             name: name,
+            email: email,
             userName: userName,
-            email: email
+            password: password || null,
+            companyId: currentCompany ? currentCompany.id : null
         };
 
         $.ajax({
