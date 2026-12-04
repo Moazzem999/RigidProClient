@@ -540,9 +540,6 @@ $(function () {
             const safeUsername = user.userName ? `<span class="user-username-badge">${escapeHtml(user.userName)}</span>` : '<span class="text-muted fst-italic">—</span>';
             const safeEmail = user.email ? escapeHtml(user.email) : '<span class="text-muted fst-italic">—</span>';
             const initials = escapeHtml(getInitials(user.name || user.userName));
-            const typeBadge = user.isSuperAdmin
-                ? '<span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">Super Admin</span>'
-                : '<span class="badge bg-light text-secondary border rounded-pill px-2 py-1">Company User</span>';
 
             const rowHtml = `
                 <tr data-id="${user.id}">
@@ -559,7 +556,6 @@ $(function () {
                     </td>
                     <td>${safeUsername}</td>
                     <td>${safeEmail}</td>
-                    <td>${typeBadge}</td>
                     <td class="text-end">
                         <div class="users-actions-group">
                             <button type="button"
@@ -978,7 +974,6 @@ $(function () {
         $('#viewUserName').text(user.name || 'Unnamed User');
         $('#viewUserUsername').text(user.userName || '—');
         $('#viewUserEmail').text(user.email || '—');
-        $('#viewUserType').text(user.isSuperAdmin ? 'Super Admin' : 'Company User');
         $('#viewUserCreatedOn').text(formatDate(user.createdOn));
 
         if (viewModalInstance) {
