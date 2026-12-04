@@ -79,6 +79,8 @@ $(function () {
     const $editPhone = $('#editCompanyPhone');
     const $editAddress = $('#editCompanyAddress');
     const $editLogo = $('#editCompanyLogo');
+    const $editCurrentLogoWrap = $('#editCurrentLogoWrap');
+    const $editCurrentLogoImg = $('#editCurrentLogoImg');
     const $btnSubmitEdit = $('#btnSubmitEditCompany');
     const $btnSubmitEditText = $('#btnSubmitEditText');
 
@@ -86,6 +88,12 @@ $(function () {
     let viewModalInstance = null;
     if ($viewModalEl.length && typeof bootstrap !== 'undefined') {
         viewModalInstance = new bootstrap.Modal($viewModalEl[0]);
+    }
+
+    const $logoPreviewModalEl = $('#companyLogoPreviewModal');
+    let logoPreviewModalInstance = null;
+    if ($logoPreviewModalEl.length && typeof bootstrap !== 'undefined') {
+        logoPreviewModalInstance = new bootstrap.Modal($logoPreviewModalEl[0]);
     }
 
     const $deleteModalEl = $('#deleteCompanyModal');
@@ -148,6 +156,13 @@ $(function () {
             }
         }
         return token;
+    }
+
+    function getFullImageUrl(path) {
+        if (!path) return '';
+        if (path.startsWith('http://') || path.startsWith('https://')) return path;
+        const cleanPath = path.startsWith('/') ? path : `/${path}`;
+        return `${apiBaseUrl}${cleanPath}`;
     }
 
     function escapeHtml(text) {
@@ -300,6 +315,10 @@ $(function () {
 
         items.forEach(function (company) {
             const safeName = escapeHtml(company.name || 'Unnamed Company');
+            const logoUrl = getFullImageUrl(company.logoPath);
+            const logoMarkup = logoUrl
+                ? `<img src="${escapeHtml(logoUrl)}" alt="${safeName}" data-logo-url="${escapeHtml(logoUrl)}" data-company-name="${safeName}" title="Click to preview logo" class="company-logo-img company-logo-clickable" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" /><div class="company-icon-avatar" style="display: none;"><i class="bi bi-building-fill"></i></div>`
+                : `<div class="company-icon-avatar"><i class="bi bi-building-fill"></i></div>`;
             const safeCode = company.companyCode ? `<span class="company-code-badge">${escapeHtml(company.companyCode)}</span>` : '<span class="text-muted fst-italic">—</span>';
             const safeEmail = company.email ? escapeHtml(company.email) : '<span class="text-muted fst-italic">—</span>';
             const safePhone = company.phone ? escapeHtml(company.phone) : '<span class="text-muted fst-italic">—</span>';
@@ -312,9 +331,7 @@ $(function () {
                     </td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
-                            <div class="company-icon-avatar">
-                                <i class="bi bi-building-fill"></i>
-                            </div>
+                            ${logoMarkup}
                             <div>
                                 <h6 class="company-name-text mb-0">${safeName}</h6>
                             </div>
@@ -667,6 +684,18 @@ $(function () {
         $editAddress.val(company.address || '');
         $editLogo.val('');
 
+        const logoUrl = getFullImageUrl(company.logoPath);
+        if (logoUrl) {
+            $editCurrentLogoImg
+                .attr('src', logoUrl)
+                .attr('data-logo-url', logoUrl)
+                .attr('data-company-name', company.name || 'Company Logo');
+            $editCurrentLogoWrap.removeClass('d-none');
+        } else {
+            $editCurrentLogoImg.attr('src', '').removeAttr('data-logo-url');
+            $editCurrentLogoWrap.addClass('d-none');
+        }
+
         if (editModalInstance) {
             editModalInstance.show();
             setTimeout(function () { $editName.trigger('focus'); }, 200);
@@ -770,8 +799,43 @@ $(function () {
         $('#viewCompanyPhone').text(company.phone || '—');
         $('#viewCompanyAddress').text(company.address || '—');
 
+        const logoUrl = getFullImageUrl(company.logoPath);
+        const $logoWrap = $('#viewCompanyLogoWrap');
+        const $logoImg = $('#viewCompanyLogoImg');
+        const $logoFallback = $('#viewCompanyLogoFallback');
+
+        if (logoUrl) {
+            $logoImg
+                .attr('src', logoUrl)
+                .attr('data-logo-url', logoUrl)
+                .attr('data-company-name', company.name || 'Company Logo');
+            $logoWrap.removeClass('d-none');
+            $logoFallback.addClass('d-none');
+        } else {
+            $logoImg.attr('src', '').removeAttr('data-logo-url');
+            $logoWrap.addClass('d-none');
+            $logoFallback.removeClass('d-none');
+        }
+
         if (viewModalInstance) {
             viewModalInstance.show();
+        }
+    });
+
+    // Clickable Logo Preview Handler
+    $(document).on('click', '.company-logo-clickable', function () {
+        const logoUrl = $(this).attr('data-logo-url') || $(this).attr('src');
+        const companyName = $(this).attr('data-company-name') || 'Company Logo';
+        if (!logoUrl) return;
+
+        $('#logoPreviewTitle').text(companyName);
+        $('#logoPreviewImg').attr('src', logoUrl);
+        $('#logoPreviewNewTabLink').attr('href', logoUrl);
+
+        if (logoPreviewModalInstance) {
+            logoPreviewModalInstance.show();
+        } else {
+            window.open(logoUrl, '_blank', 'noopener,noreferrer');
         }
     });
 
