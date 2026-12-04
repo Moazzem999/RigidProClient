@@ -153,6 +153,8 @@ $(function () {
             const superAdminAllowedRoutes = new Set([
                 'dashboard/index',
                 'account/changepassword',
+                'settings/companies',
+                'settings/users',
                 'settings/roles',
                 'settings/userrolemappings',
                 'settings/securitymanus',
