@@ -78,6 +78,7 @@ $(function () {
     const $editEmail = $('#editCompanyEmail');
     const $editPhone = $('#editCompanyPhone');
     const $editAddress = $('#editCompanyAddress');
+    const $editLogo = $('#editCompanyLogo');
     const $btnSubmitEdit = $('#btnSubmitEditCompany');
     const $btnSubmitEditText = $('#btnSubmitEditText');
 
@@ -664,6 +665,7 @@ $(function () {
         $editEmail.val(company.email || '');
         $editPhone.val(company.phone || '');
         $editAddress.val(company.address || '');
+        $editLogo.val('');
 
         if (editModalInstance) {
             editModalInstance.show();
@@ -681,6 +683,8 @@ $(function () {
         const email = $editEmail.val().trim();
         const phone = $editPhone.val().trim();
         const address = $editAddress.val().trim();
+        const logoInput = $editLogo[0];
+        const logoFile = (logoInput && logoInput.files && logoInput.files.length > 0) ? logoInput.files[0] : null;
 
         if (!name) {
             $editAlert.removeClass('d-none').text('Please enter a company name.');
@@ -699,26 +703,27 @@ $(function () {
 
         const token = getAuthToken();
         const headers = {
-            'Content-Type': 'application/json',
             'Accept': 'application/json'
         };
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const payload = {
-            id: id,
-            name: name,
-            companyCode: companyCode,
-            email: email || null,
-            phone: phone || null,
-            address: address || null
-        };
+        const formData = new FormData();
+        formData.append('Id', String(id));
+        formData.append('Name', name);
+        formData.append('CompanyCode', companyCode);
+        if (email) formData.append('Email', email);
+        if (phone) formData.append('Phone', phone);
+        if (address) formData.append('Address', address);
+        if (logoFile) formData.append('Logo', logoFile);
 
         $.ajax({
             url: BASE_COMPANY_URL,
             type: 'PUT',
-            data: JSON.stringify(payload),
+            data: formData,
+            processData: false,
+            contentType: false,
             headers: headers,
             dataType: 'json',
             success: function (res) {
