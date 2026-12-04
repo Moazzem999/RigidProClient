@@ -5,7 +5,7 @@
  * updating, viewing, and deleting company users.
  * API Endpoints:
  *   GET {ApiBaseUrl}/api/Company/GetAllCompanies
- *   GET {ApiBaseUrl}/api/Users/GetAllUsers/{companyId}
+ *   GET {ApiBaseUrl}/api/Users/GetAllUsers?CompanyId={companyId}&SearchTerm={term}&PageNumber={page}&PageSize={size}
  */
 
 $(function () {
@@ -114,13 +114,14 @@ $(function () {
     let highlightedCompanyIndex = -1;
     let currentCompany = null;
     let allFetchedUsers = [];
-    let filteredUsers = [];
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
     let searchDebounceTimer = null;
     let currentTotalCount = 0;
     let currentTotalPages = 1;
+    let hasPreviousPage = false;
+    let hasNextPage = false;
     let isFetching = false;
     let pendingDeleteUserId = null;
     let userPermissions = {
@@ -353,7 +354,6 @@ $(function () {
     function clearSelectedCompany() {
         currentCompany = null;
         allFetchedUsers = [];
-        filteredUsers = [];
         currentTotalCount = 0;
         $selectedCompanyId.val('');
         $companySearchInput.val('');
@@ -454,24 +454,63 @@ $(function () {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
+        const queryParams = {
+            CompanyId: currentCompany.id,
+            PageNumber: currentPageNumber,
+            PageSize: currentPageSize
+        };
+
+        if (currentSearchTerm && currentSearchTerm.trim() !== '') {
+            queryParams.SearchTerm = currentSearchTerm.trim();
+        }
+
         $.ajax({
-            url: `${GET_ALL_USERS_URL}/${currentCompany.id}`,
+            url: GET_ALL_USERS_URL,
             type: 'GET',
+            data: queryParams,
             dataType: 'json',
             headers: headers,
             cache: false,
             timeout: 15000,
             success: function (response) {
-                let items = [];
                 if (response && response.succeeded !== false && response.data) {
                     const dataObj = response.data;
-                    items = Array.isArray(dataObj.items) ? dataObj.items : (Array.isArray(dataObj) ? dataObj : []);
-                } else if (Array.isArray(response)) {
-                    items = response;
-                }
+                    const items = Array.isArray(dataObj.items) ? dataObj.items : (Array.isArray(dataObj) ? dataObj : []);
 
-                allFetchedUsers = items;
-                applySearchAndRender();
+                    allFetchedUsers = items;
+                    currentTotalCount = dataObj.totalCount != null ? dataObj.totalCount : items.length;
+                    currentTotalPages = dataObj.totalPages != null ? dataObj.totalPages : Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    hasPreviousPage = dataObj.hasPreviousPage != null ? Boolean(dataObj.hasPreviousPage) : (currentPageNumber > 1);
+                    hasNextPage = dataObj.hasNextPage != null ? Boolean(dataObj.hasNextPage) : (currentPageNumber < currentTotalPages);
+
+                    if (items.length === 0) {
+                        showState(currentSearchTerm && currentSearchTerm.trim() !== '' ? 'no-results' : 'empty');
+                        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                        renderPaginationControls();
+                    } else {
+                        showState('normal');
+                        renderUsersTable(items);
+                        renderPaginationControls();
+                    }
+                } else if (Array.isArray(response)) {
+                    allFetchedUsers = response;
+                    currentTotalCount = response.length;
+                    currentTotalPages = Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
+                    hasPreviousPage = currentPageNumber > 1;
+                    hasNextPage = currentPageNumber < currentTotalPages;
+
+                    if (response.length === 0) {
+                        showState(currentSearchTerm ? 'no-results' : 'empty');
+                        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                    } else {
+                        showState('normal');
+                        renderUsersTable(response);
+                        renderPaginationControls();
+                    }
+                } else {
+                    showState('empty');
+                    $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+                }
             },
             error: function (xhr, status, error) {
                 console.error('[Users] Load error:', status, error, xhr);
@@ -488,43 +527,6 @@ $(function () {
                 isFetching = false;
             }
         });
-    }
-
-    function applySearchAndRender() {
-        if (!currentCompany || !currentCompany.id) {
-            showState('select-company');
-            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
-            return;
-        }
-
-        const query = (currentSearchTerm || '').trim().toLowerCase();
-        filteredUsers = allFetchedUsers.filter(function (u) {
-            if (!query) return true;
-            return (u.name || '').toLowerCase().includes(query) ||
-                   (u.userName || '').toLowerCase().includes(query) ||
-                   (u.email || '').toLowerCase().includes(query) ||
-                   String(u.id || '').includes(query);
-        });
-
-        currentTotalCount = filteredUsers.length;
-        currentTotalPages = Math.max(1, Math.ceil(currentTotalCount / currentPageSize));
-        if (currentPageNumber > currentTotalPages) {
-            currentPageNumber = currentTotalPages;
-        }
-
-        if (filteredUsers.length === 0) {
-            showState(query ? 'no-results' : 'empty');
-            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
-            renderPaginationControls();
-            return;
-        }
-
-        const startIdx = (currentPageNumber - 1) * currentPageSize;
-        const pageItems = filteredUsers.slice(startIdx, startIdx + currentPageSize);
-
-        showState('normal');
-        renderUsersTable(pageItems);
-        renderPaginationControls();
     }
 
     // 4. Render Table Rows
@@ -604,7 +606,7 @@ $(function () {
 
         $paginationNav.removeClass('d-none');
 
-        const prevDisabled = currentPageNumber <= 1;
+        const prevDisabled = !hasPreviousPage && currentPageNumber <= 1;
         $paginationUl.append(`
             <li class="page-item ${prevDisabled ? 'disabled' : ''}">
                 <button type="button" class="page-link" id="btnPagePrev" ${prevDisabled ? 'disabled' : ''} aria-label="Previous">
@@ -648,7 +650,7 @@ $(function () {
             `);
         }
 
-        const nextDisabled = currentPageNumber >= currentTotalPages;
+        const nextDisabled = !hasNextPage && currentPageNumber >= currentTotalPages;
         $paginationUl.append(`
             <li class="page-item ${nextDisabled ? 'disabled' : ''}">
                 <button type="button" class="page-link" id="btnPageNext" ${nextDisabled ? 'disabled' : ''} aria-label="Next">
@@ -663,21 +665,21 @@ $(function () {
         const page = parseInt($(this).data('page'), 10);
         if (page && page !== currentPageNumber) {
             currentPageNumber = page;
-            applySearchAndRender();
+            loadUsers();
         }
     });
 
     $(document).on('click', '#btnPagePrev', function () {
         if (currentPageNumber > 1) {
             currentPageNumber--;
-            applySearchAndRender();
+            loadUsers();
         }
     });
 
     $(document).on('click', '#btnPageNext', function () {
         if (currentPageNumber < currentTotalPages) {
             currentPageNumber++;
-            applySearchAndRender();
+            loadUsers();
         }
     });
 
@@ -686,7 +688,7 @@ $(function () {
         if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
         currentSearchTerm = $searchInput.val().trim();
         currentPageNumber = 1;
-        applySearchAndRender();
+        loadUsers();
     }
 
     $btnSearchSubmit.on('click', function () {
@@ -705,8 +707,8 @@ $(function () {
         searchDebounceTimer = setTimeout(function () {
             currentSearchTerm = val;
             currentPageNumber = 1;
-            applySearchAndRender();
-        }, 250);
+            loadUsers();
+        }, 350);
     });
 
     $searchInput.on('keydown', function (e) {
@@ -723,14 +725,14 @@ $(function () {
         if (currentSearchTerm !== '') {
             currentSearchTerm = '';
             currentPageNumber = 1;
-            applySearchAndRender();
+            loadUsers();
         }
     });
 
     $pageSizeFilter.on('change', function () {
         currentPageSize = parseInt($(this).val(), 10) || 10;
         currentPageNumber = 1;
-        applySearchAndRender();
+        loadUsers();
     });
 
     $btnResetFilters.on('click', function () {
