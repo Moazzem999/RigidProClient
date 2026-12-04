@@ -40,4 +40,7 @@ public class SettingsController : Controller
 
     [HttpGet]
     public IActionResult RolePermissions() => AuthorizedSettingsView(nameof(RolePermissions));
+
+    [HttpGet]
+    public IActionResult Companies() => AuthorizedSettingsView(nameof(Companies));
 }
