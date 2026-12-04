@@ -1,9 +1,10 @@
 /**
  * RigidPro - Settings Roles Management (roles.js)
  * ------------------------------------------------------------------------
- * Handles fetching, searching, pagination, and viewing system roles.
- * API Endpoint:
- *   GET {ApiBaseUrl}/api/Role/GetAll?SearchTerm={term}&PageNumber={page}&PageSize={size}
+ * Handles fetching, searching, pagination, and viewing system roles by company.
+ * API Endpoints:
+ *   GET {ApiBaseUrl}/api/Company/GetAllCompanies
+ *   GET {ApiBaseUrl}/api/Role/GetAll?CompanyId={companyId}&SearchTerm={term}&PageNumber={page}&PageSize={size}
  */
 
 $(function () {
@@ -19,11 +20,22 @@ $(function () {
     }
 
     const GET_ALL_URL = `${apiBaseUrl}/api/Role/GetAll`;
+    const GET_ALL_COMPANIES_URL = `${apiBaseUrl}/api/Company/GetAllCompanies`;
     const BASE_ROLE_URL = `${apiBaseUrl}/api/Role`;
+
+    // Company Combobox Elements
+    const $companyCombobox = $('#companySearchCombobox');
+    const $selectedCompanyId = $('#selectedCompanyId');
+    const $companySearchInput = $('#companySearchInput');
+    const $clearCompanySearchBtn = $('#clearCompanySearchBtn');
+    const $companyDropdown = $('#companySearchDropdown');
+    const $selectedCompanyBadgeWrap = $('#selectedCompanyBadgeWrap');
+    const $selectedCompanyBadgeText = $('#selectedCompanyBadgeText');
 
     // Table & States
     const $table = $('#rolesTable');
     const $tableBody = $('#rolesTableBody');
+    const $selectCompanyState = $('#tableSelectCompanyState');
     const $emptyState = $('#tableEmptyState');
     const $loadingState = $('#tableLoadingState');
     const $noResultsState = $('#tableNoResultsState');
@@ -93,6 +105,10 @@ $(function () {
     const $toastMessage = $('#dashToastMessage');
 
     // State Variables
+    let companiesList = [];
+    let filteredCompanies = [];
+    let highlightedCompanyIndex = -1;
+    let currentCompany = null;
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
@@ -165,6 +181,7 @@ $(function () {
     }
 
     function showState(state) {
+        $selectCompanyState.addClass('d-none');
         $loadingState.addClass('d-none');
         $emptyState.addClass('d-none');
         $noResultsState.addClass('d-none');
@@ -173,6 +190,11 @@ $(function () {
         $paginationNav.removeClass('d-none');
 
         switch (state) {
+            case 'select-company':
+                $table.addClass('d-none');
+                $selectCompanyState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
             case 'loading':
                 $table.addClass('d-none');
                 $loadingState.removeClass('d-none');
@@ -198,8 +220,205 @@ $(function () {
         }
     }
 
+    // 2b. Company Search Combobox
+    function extractCompaniesArray(res) {
+        if (res && res.succeeded !== false && res.data) {
+            if (Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res.data.items)) return res.data.items;
+        }
+        if (Array.isArray(res)) return res;
+        return [];
+    }
+
+    function loadCompanies() {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        $.ajax({
+            url: GET_ALL_COMPANIES_URL,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            cache: false,
+            success: function (res) {
+                companiesList = extractCompaniesArray(res);
+                if ($companyDropdown.hasClass('show')) {
+                    renderCompanyDropdown($companySearchInput.val());
+                }
+            },
+            error: function (xhr) {
+                console.error('[Roles] Failed to load companies:', xhr);
+                companiesList = [];
+            }
+        });
+    }
+
+    function renderCompanyDropdown(filterText) {
+        const query = (filterText || '').trim().toLowerCase();
+        filteredCompanies = companiesList.filter(function (company) {
+            const name = (company.name || '').toLowerCase();
+            const code = (company.companyCode || '').toLowerCase();
+            return !query || name.includes(query) || code.includes(query);
+        });
+
+        highlightedCompanyIndex = filteredCompanies.length > 0 ? 0 : -1;
+        $companyDropdown.empty();
+
+        if (filteredCompanies.length === 0) {
+            $companyDropdown.append('<li class="company-empty">No matching companies found</li>');
+            return;
+        }
+
+        const selectedId = $selectedCompanyId.val();
+        filteredCompanies.forEach(function (company, idx) {
+            const isSelected = String(company.id) === String(selectedId);
+            const isActive = idx === highlightedCompanyIndex;
+            const codeLabel = company.companyCode ? `(${escapeHtml(company.companyCode)})` : `#${company.id}`;
+            $companyDropdown.append(`
+                <li class="company-option ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}"
+                    data-index="${idx}"
+                    data-id="${company.id}"
+                    role="option"
+                    aria-selected="${isSelected ? 'true' : 'false'}">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-building text-primary"></i>
+                        <span>${escapeHtml(company.name || 'Unnamed Company')}</span>
+                    </span>
+                    <span class="text-muted small">${codeLabel}</span>
+                </li>
+            `);
+        });
+    }
+
+    function openCompanyDropdown() {
+        renderCompanyDropdown($companySearchInput.val());
+        $companyDropdown.addClass('show');
+        $companySearchInput.attr('aria-expanded', 'true');
+    }
+
+    function closeCompanyDropdown() {
+        $companyDropdown.removeClass('show');
+        $companySearchInput.attr('aria-expanded', 'false');
+        highlightedCompanyIndex = -1;
+    }
+
+    function updateCompanyHighlight() {
+        const $options = $companyDropdown.find('.company-option');
+        $options.removeClass('active');
+        if (highlightedCompanyIndex >= 0 && highlightedCompanyIndex < $options.length) {
+            const $active = $options.eq(highlightedCompanyIndex);
+            $active.addClass('active');
+            $active[0].scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function selectCompany(company) {
+        if (!company) return;
+        currentCompany = company;
+        $selectedCompanyId.val(company.id);
+        $companySearchInput.val(company.name || '');
+        $clearCompanySearchBtn.show();
+        $selectedCompanyBadgeText.text(`${company.name || 'Company'} (#${company.id})`);
+        $selectedCompanyBadgeWrap.removeClass('d-none');
+        closeCompanyDropdown();
+        currentPageNumber = 1;
+        loadRoles();
+    }
+
+    function clearSelectedCompany() {
+        currentCompany = null;
+        allFetchedRoles = [];
+        currentTotalCount = 0;
+        $selectedCompanyId.val('');
+        $companySearchInput.val('');
+        $clearCompanySearchBtn.hide();
+        $selectedCompanyBadgeWrap.addClass('d-none');
+        $tableBody.empty();
+        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+        showState('select-company');
+    }
+
+    $companySearchInput.on('focus', function () {
+        openCompanyDropdown();
+    });
+
+    $companySearchInput.on('input', function () {
+        const val = $(this).val();
+        if (val.trim().length > 0) {
+            $clearCompanySearchBtn.show();
+        } else {
+            $clearCompanySearchBtn.hide();
+        }
+        openCompanyDropdown();
+    });
+
+    $companySearchInput.on('keydown', function (e) {
+        const isOpen = $companyDropdown.hasClass('show');
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!isOpen) {
+                openCompanyDropdown();
+                return;
+            }
+            if (filteredCompanies.length > 0) {
+                highlightedCompanyIndex = (highlightedCompanyIndex + 1) % filteredCompanies.length;
+                updateCompanyHighlight();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) {
+                openCompanyDropdown();
+                return;
+            }
+            if (filteredCompanies.length > 0) {
+                highlightedCompanyIndex = (highlightedCompanyIndex - 1 + filteredCompanies.length) % filteredCompanies.length;
+                updateCompanyHighlight();
+            }
+        } else if (e.key === 'Enter') {
+            if (isOpen && highlightedCompanyIndex >= 0 && highlightedCompanyIndex < filteredCompanies.length) {
+                e.preventDefault();
+                selectCompany(filteredCompanies[highlightedCompanyIndex]);
+            }
+        } else if (e.key === 'Escape') {
+            if (isOpen) {
+                e.preventDefault();
+                closeCompanyDropdown();
+            }
+        }
+    });
+
+    $companyDropdown.on('mousedown', '.company-option', function (e) {
+        e.preventDefault();
+        const idx = parseInt($(this).data('index'), 10);
+        if (!isNaN(idx) && filteredCompanies[idx]) {
+            selectCompany(filteredCompanies[idx]);
+        }
+    });
+
+    $clearCompanySearchBtn.on('click', function () {
+        clearSelectedCompany();
+        $companySearchInput.trigger('focus');
+        openCompanyDropdown();
+    });
+
+    $(document).on('click', function (e) {
+        if (!$companyCombobox.is(e.target) && $companyCombobox.has(e.target).length === 0) {
+            closeCompanyDropdown();
+        }
+    });
+
     // 3. Load Roles from API
     function loadRoles() {
+        if (!currentCompany || !currentCompany.id) {
+            showState('select-company');
+            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+            return;
+        }
+
         if (isFetching) return;
         isFetching = true;
 
@@ -213,6 +432,7 @@ $(function () {
         }
 
         const queryParams = {
+            CompanyId: currentCompany.id,
             PageNumber: currentPageNumber,
             PageSize: currentPageSize
         };
@@ -505,6 +725,10 @@ $(function () {
 
     // 8. Create Role Handlers
     $btnOpenCreate.on('click', function () {
+        if (!currentCompany || !currentCompany.id) {
+            showToast('Please select a company first.', false);
+            return;
+        }
         $createAlert.addClass('d-none').text('');
         $createName.val('');
         $createDescription.val('');
@@ -541,6 +765,7 @@ $(function () {
 
         const payload = {
             id: 0,
+            companyId: currentCompany ? currentCompany.id : null,
             name: name,
             description: description
         };
@@ -628,6 +853,7 @@ $(function () {
 
         const payload = {
             id: id,
+            companyId: currentCompany ? currentCompany.id : null,
             name: name,
             description: description
         };
@@ -769,5 +995,6 @@ $(function () {
         applyRolePermissions();
     }
 
-    loadRoles();
+    showState('select-company');
+    loadCompanies();
 });

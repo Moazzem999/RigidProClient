@@ -284,6 +284,132 @@
         color: #0f172a;
         text-align: right;
     }
+
+    /* Company Search Combobox */
+    .company-combobox {
+        position: relative;
+        min-width: 280px;
+        max-width: 400px;
+        flex: 1 1 280px;
+    }
+
+    .company-input-wrap {
+        position: relative;
+    }
+
+    .company-input-wrap .search-icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.95rem;
+        pointer-events: none;
+    }
+
+    .company-input-wrap input {
+        padding-left: 2.5rem;
+        padding-right: 2.25rem;
+        height: 42px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        font-size: 0.9rem;
+        color: #0f172a;
+        background-color: #ffffff;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .company-input-wrap input:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+        outline: none;
+    }
+
+    .company-clear-btn {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        padding: 0;
+        display: none;
+        line-height: 1;
+    }
+
+    .company-clear-btn:hover {
+        color: #ef4444;
+    }
+
+    .company-dropdown {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+        max-height: 240px;
+        overflow-y: auto;
+        z-index: 1060;
+        display: none;
+        padding: 0.35rem;
+        list-style: none;
+        margin: 0;
+    }
+
+    .company-dropdown.show {
+        display: block;
+    }
+
+    .company-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.6rem 0.8rem;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #1e293b;
+        transition: background-color 0.12s ease;
+    }
+
+    .company-option:hover,
+    .company-option.active {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .company-option.selected {
+        font-weight: 600;
+        background-color: #dbeafe;
+        color: #1e40af;
+    }
+
+    .company-empty {
+        padding: 0.65rem 0.75rem;
+        font-size: 0.85rem;
+        color: #64748b;
+        text-align: center;
+    }
+
+    .selected-company-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.9rem;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        color: #1e40af;
+        font-weight: 600;
+        font-size: 0.88rem;
+        border: 1px solid #bfdbfe;
+    }
 </style>
 
 <!-- Page Root Container -->
@@ -314,6 +440,36 @@
 
     <!-- Filter & Controls Card -->
     <div class="roles-filter-card">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
+            <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
+                <div class="company-combobox" id="companySearchCombobox">
+                    <input type="hidden" id="selectedCompanyId" value="" />
+                    <div class="company-input-wrap">
+                        <i class="bi bi-building search-icon"></i>
+                        <input type="text"
+                               id="companySearchInput"
+                               placeholder="Search and select a company..."
+                               autocomplete="off"
+                               role="combobox"
+                               aria-expanded="false"
+                               aria-autocomplete="list"
+                               aria-controls="companySearchDropdown" />
+                        <button type="button" class="company-clear-btn" id="clearCompanySearchBtn" title="Clear selected company">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                    <ul class="company-dropdown" id="companySearchDropdown" role="listbox"></ul>
+                </div>
+
+                <div id="selectedCompanyBadgeWrap" class="d-none">
+                    <span class="selected-company-pill">
+                        <i class="bi bi-building-fill"></i>
+                        <span id="selectedCompanyBadgeText">Company</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <!-- Left: Search Box + Search Button + Reset Button -->
             <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1" style="max-width: 680px;">
@@ -369,8 +525,17 @@
                 </tbody>
             </table>
 
+            <!-- Select Company Prompt State -->
+            <div id="tableSelectCompanyState" class="dash-table-state-box">
+                <div class="dash-state-icon-circle icon-empty mb-3">
+                    <i class="bi bi-building text-primary fs-3"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-1">Select a Company</h5>
+                <p class="text-muted small mb-0">Search and select a company above to view and manage its roles.</p>
+            </div>
+
             <!-- Loading State -->
-            <div id="tableLoadingState" class="dash-table-state-box">
+            <div id="tableLoadingState" class="dash-table-state-box d-none">
                 <div class="dash-state-icon-circle icon-loading mb-3">
                     <div class="spinner-border text-primary" style="width: 2rem; height: 2rem;" role="status">
                         <span class="visually-hidden">Loading...</span>
