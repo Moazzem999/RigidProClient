@@ -925,9 +925,11 @@ $(function () {
             name: name,
             email: email,
             userName: userName,
-            password: password || null,
             companyId: currentCompany ? currentCompany.id : null
         };
+        if (password) {
+            payload.password = password;
+        }
 
         $.ajax({
             url: BASE_USER_URL,
