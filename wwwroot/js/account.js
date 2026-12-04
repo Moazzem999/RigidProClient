@@ -150,13 +150,40 @@ $(function () {
         });
 
         if (isSuperAdmin) {
+            const superAdminAllowedRoutes = new Set([
+                'dashboard/index',
+                'account/changepassword',
+                'settings/roles',
+                'settings/userrolemappings',
+                'settings/securitymanus',
+                'settings/rolepermissions'
+            ]);
+
             menusReq
                 .done(function (menusRes) {
                     const allMenus = extractApiArray(menusRes).filter(function (m) {
                         return m && m.id != null && m.isActive !== false;
                     });
 
-                    const enrichedPerms = allMenus.map(function (m) {
+                    const allowedChildMenus = allMenus.filter(function (m) {
+                        const routeKey = `${String(m.controllerName || '').toLowerCase()}/${String(m.actionName || '').toLowerCase()}`;
+                        return superAdminAllowedRoutes.has(routeKey);
+                    });
+
+                    const allowedParentIds = new Set(
+                        allowedChildMenus
+                            .map(function (m) { return m.parentManuId; })
+                            .filter(function (pid) { return pid != null; })
+                    );
+
+                    const superAdminMenus = allMenus.filter(function (m) {
+                        const routeKey = `${String(m.controllerName || '').toLowerCase()}/${String(m.actionName || '').toLowerCase()}`;
+                        return superAdminAllowedRoutes.has(routeKey) ||
+                               allowedParentIds.has(m.id) ||
+                               (m.parentManuId == null && String(m.manuName || '').trim().toLowerCase() === 'settings');
+                    });
+
+                    const enrichedPerms = superAdminMenus.map(function (m) {
                         return {
                             id: 0,
                             roleId: null,
@@ -173,7 +200,7 @@ $(function () {
 
                     saveRolePermissions(enrichedPerms);
 
-                    const compactMenus = allMenus
+                    const compactMenus = superAdminMenus
                         .map(function (m) {
                             return {
                                 id: m.id,
