@@ -197,7 +197,8 @@
                                          string.Equals(currentAction, "UserRoleMappings", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(currentAction, "SecurityManus", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(currentAction, "RolePermissions", StringComparison.OrdinalIgnoreCase) ||
-                                         string.Equals(currentAction, "Companies", StringComparison.OrdinalIgnoreCase)));
+                                         string.Equals(currentAction, "Companies", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(currentAction, "Users", StringComparison.OrdinalIgnoreCase)));
 
             <!-- Settings Item with Submenus -->
             <li class="menu-item has-submenu @(isSettingsActive ? "active" : "")">
@@ -244,6 +245,12 @@
                             <a asp-controller="Settings" asp-action="Companies" class="submenu-link">
                                 <i class="bi bi-building submenu-icon"></i>
                                 <span>Companies</span>
+                            </a>
+                        </li>
+                        <li class="submenu-item @(string.Equals(currentController, "Settings", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Users", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                            <a asp-controller="Settings" asp-action="Users" class="submenu-link">
+                                <i class="bi bi-people submenu-icon"></i>
+                                <span>Users</span>
                             </a>
                         </li>
                     </ul>

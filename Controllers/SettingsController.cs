@@ -43,4 +43,7 @@ public class SettingsController : Controller
 
     [HttpGet]
     public IActionResult Companies() => AuthorizedSettingsView(nameof(Companies));
+
+    [HttpGet]
+    public IActionResult Users() => AuthorizedSettingsView(nameof(Users));
 }
