@@ -7,8 +7,9 @@
  *   POST   {ApiBaseUrl}/api/UserRoleMapping
  *   PUT    {ApiBaseUrl}/api/UserRoleMapping
  *   DELETE {ApiBaseUrl}/api/UserRoleMapping/{id}
- *   GET    {ApiBaseUrl}/api/Users/GetAllUsers
- *   GET    {ApiBaseUrl}/api/Role/GetAllRoles (fallback: /api/Role/GetAll)
+ *   GET    {ApiBaseUrl}/api/Company/GetAllCompanies
+ *   GET    {ApiBaseUrl}/api/Users/GetAllUsers/{companyId}
+ *   GET    {ApiBaseUrl}/api/Role/GetAllRoles/{companyId} (fallback: /api/Role/GetAll?CompanyId={companyId})
  */
 
 $(function () {
@@ -24,14 +25,25 @@ $(function () {
     }
 
     const GET_ALL_URL = `${apiBaseUrl}/api/UserRoleMapping/GetAll`;
+    const GET_ALL_COMPANIES_URL = `${apiBaseUrl}/api/Company/GetAllCompanies`;
     const BASE_MAPPING_URL = `${apiBaseUrl}/api/UserRoleMapping`;
     const GET_ALL_USERS_URL = `${apiBaseUrl}/api/Users/GetAllUsers`;
     const GET_ALL_ROLES_URL = `${apiBaseUrl}/api/Role/GetAllRoles`;
     const GET_ALL_ROLES_FALLBACK_URL = `${apiBaseUrl}/api/Role/GetAll`;
 
+    // Company Combobox Elements
+    const $companyCombobox = $('#companySearchCombobox');
+    const $selectedCompanyId = $('#selectedCompanyId');
+    const $companySearchInput = $('#companySearchInput');
+    const $clearCompanySearchBtn = $('#clearCompanySearchBtn');
+    const $companyDropdown = $('#companySearchDropdown');
+    const $selectedCompanyBadgeWrap = $('#selectedCompanyBadgeWrap');
+    const $selectedCompanyBadgeText = $('#selectedCompanyBadgeText');
+
     // Table & States
     const $table = $('#mappingsTable');
     const $tableBody = $('#mappingsTableBody');
+    const $selectCompanyState = $('#tableSelectCompanyState');
     const $emptyState = $('#tableEmptyState');
     const $loadingState = $('#tableLoadingState');
     const $noResultsState = $('#tableNoResultsState');
@@ -100,6 +112,10 @@ $(function () {
     const $toastMessage = $('#dashToastMessage');
 
     // State Variables
+    let companiesList = [];
+    let filteredCompanies = [];
+    let highlightedCompanyIndex = -1;
+    let currentCompany = null;
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
@@ -175,6 +191,7 @@ $(function () {
     }
 
     function showState(state) {
+        $selectCompanyState.addClass('d-none');
         $loadingState.addClass('d-none');
         $emptyState.addClass('d-none');
         $noResultsState.addClass('d-none');
@@ -183,6 +200,11 @@ $(function () {
         $paginationNav.removeClass('d-none');
 
         switch (state) {
+            case 'select-company':
+                $table.addClass('d-none');
+                $selectCompanyState.removeClass('d-none');
+                $paginationNav.addClass('d-none');
+                break;
             case 'loading':
                 $table.addClass('d-none');
                 $loadingState.removeClass('d-none');
@@ -208,8 +230,205 @@ $(function () {
         }
     }
 
+    // 2b. Company Search Combobox
+    function extractCompaniesArray(res) {
+        if (res && res.succeeded !== false && res.data) {
+            if (Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res.data.items)) return res.data.items;
+        }
+        if (Array.isArray(res)) return res;
+        return [];
+    }
+
+    function loadCompanies() {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        $.ajax({
+            url: GET_ALL_COMPANIES_URL,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            cache: false,
+            success: function (res) {
+                companiesList = extractCompaniesArray(res);
+                if ($companyDropdown.hasClass('show')) {
+                    renderCompanyDropdown($companySearchInput.val());
+                }
+            },
+            error: function (xhr) {
+                console.error('[UserRoleMappings] Failed to load companies:', xhr);
+                companiesList = [];
+            }
+        });
+    }
+
+    function renderCompanyDropdown(filterText) {
+        const query = (filterText || '').trim().toLowerCase();
+        filteredCompanies = companiesList.filter(function (company) {
+            const name = (company.name || '').toLowerCase();
+            const code = (company.companyCode || '').toLowerCase();
+            return !query || name.includes(query) || code.includes(query);
+        });
+
+        highlightedCompanyIndex = filteredCompanies.length > 0 ? 0 : -1;
+        $companyDropdown.empty();
+
+        if (filteredCompanies.length === 0) {
+            $companyDropdown.append('<li class="company-empty">No matching companies found</li>');
+            return;
+        }
+
+        const selectedId = $selectedCompanyId.val();
+        filteredCompanies.forEach(function (company, idx) {
+            const isSelected = String(company.id) === String(selectedId);
+            const isActive = idx === highlightedCompanyIndex;
+            const codeLabel = company.companyCode ? `(${escapeHtml(company.companyCode)})` : `#${company.id}`;
+            $companyDropdown.append(`
+                <li class="company-option ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}"
+                    data-index="${idx}"
+                    data-id="${company.id}"
+                    role="option"
+                    aria-selected="${isSelected ? 'true' : 'false'}">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-building text-primary"></i>
+                        <span>${escapeHtml(company.name || 'Unnamed Company')}</span>
+                    </span>
+                    <span class="text-muted small">${codeLabel}</span>
+                </li>
+            `);
+        });
+    }
+
+    function openCompanyDropdown() {
+        renderCompanyDropdown($companySearchInput.val());
+        $companyDropdown.addClass('show');
+        $companySearchInput.attr('aria-expanded', 'true');
+    }
+
+    function closeCompanyDropdown() {
+        $companyDropdown.removeClass('show');
+        $companySearchInput.attr('aria-expanded', 'false');
+        highlightedCompanyIndex = -1;
+    }
+
+    function updateCompanyHighlight() {
+        const $options = $companyDropdown.find('.company-option');
+        $options.removeClass('active');
+        if (highlightedCompanyIndex >= 0 && highlightedCompanyIndex < $options.length) {
+            const $active = $options.eq(highlightedCompanyIndex);
+            $active.addClass('active');
+            $active[0].scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function selectCompany(company) {
+        if (!company) return;
+        currentCompany = company;
+        $selectedCompanyId.val(company.id);
+        $companySearchInput.val(company.name || '');
+        $clearCompanySearchBtn.show();
+        $selectedCompanyBadgeText.text(`${company.name || 'Company'} (#${company.id})`);
+        $selectedCompanyBadgeWrap.removeClass('d-none');
+        closeCompanyDropdown();
+        currentPageNumber = 1;
+        loadMappings();
+    }
+
+    function clearSelectedCompany() {
+        currentCompany = null;
+        allFetchedMappings = [];
+        currentTotalCount = 0;
+        $selectedCompanyId.val('');
+        $companySearchInput.val('');
+        $clearCompanySearchBtn.hide();
+        $selectedCompanyBadgeWrap.addClass('d-none');
+        $tableBody.empty();
+        $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+        showState('select-company');
+    }
+
+    $companySearchInput.on('focus', function () {
+        openCompanyDropdown();
+    });
+
+    $companySearchInput.on('input', function () {
+        const val = $(this).val();
+        if (val.trim().length > 0) {
+            $clearCompanySearchBtn.show();
+        } else {
+            $clearCompanySearchBtn.hide();
+        }
+        openCompanyDropdown();
+    });
+
+    $companySearchInput.on('keydown', function (e) {
+        const isOpen = $companyDropdown.hasClass('show');
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!isOpen) {
+                openCompanyDropdown();
+                return;
+            }
+            if (filteredCompanies.length > 0) {
+                highlightedCompanyIndex = (highlightedCompanyIndex + 1) % filteredCompanies.length;
+                updateCompanyHighlight();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) {
+                openCompanyDropdown();
+                return;
+            }
+            if (filteredCompanies.length > 0) {
+                highlightedCompanyIndex = (highlightedCompanyIndex - 1 + filteredCompanies.length) % filteredCompanies.length;
+                updateCompanyHighlight();
+            }
+        } else if (e.key === 'Enter') {
+            if (isOpen && highlightedCompanyIndex >= 0 && highlightedCompanyIndex < filteredCompanies.length) {
+                e.preventDefault();
+                selectCompany(filteredCompanies[highlightedCompanyIndex]);
+            }
+        } else if (e.key === 'Escape') {
+            if (isOpen) {
+                e.preventDefault();
+                closeCompanyDropdown();
+            }
+        }
+    });
+
+    $companyDropdown.on('mousedown', '.company-option', function (e) {
+        e.preventDefault();
+        const idx = parseInt($(this).data('index'), 10);
+        if (!isNaN(idx) && filteredCompanies[idx]) {
+            selectCompany(filteredCompanies[idx]);
+        }
+    });
+
+    $clearCompanySearchBtn.on('click', function () {
+        clearSelectedCompany();
+        $companySearchInput.trigger('focus');
+        openCompanyDropdown();
+    });
+
+    $(document).on('click', function (e) {
+        if (!$companyCombobox.is(e.target) && $companyCombobox.has(e.target).length === 0) {
+            closeCompanyDropdown();
+        }
+    });
+
     // 3. Load User Role Mappings from API
     function loadMappings() {
+        if (!currentCompany || !currentCompany.id) {
+            showState('select-company');
+            $tableCountSummary.text('Showing 0 to 0 of 0 entries');
+            return;
+        }
+
         if (isFetching) return;
         isFetching = true;
 
@@ -223,6 +442,7 @@ $(function () {
         }
 
         const queryParams = {
+            CompanyId: currentCompany.id,
             PageNumber: currentPageNumber,
             PageSize: currentPageSize
         };
@@ -755,7 +975,12 @@ $(function () {
     const editUserSelect = createSearchableSelect(userSelectConfig('editMapping', 'clearEditUserSearchBtn'));
     const editRoleSelect = createSearchableSelect(roleSelectConfig('editMapping', 'clearEditRoleSearchBtn'));
 
-    function loadUsersDropdown(targetSelect, initialSelection) {
+    function loadUsersDropdown(targetSelect, initialSelection, companyId) {
+        if (!companyId) {
+            targetSelect.setItems([], 'Select a company first');
+            return;
+        }
+
         const token = getAuthToken();
         const headers = { 'Accept': 'application/json' };
         if (token) {
@@ -765,7 +990,7 @@ $(function () {
         targetSelect.setLoading(true, 'Loading users...');
 
         $.ajax({
-            url: GET_ALL_USERS_URL,
+            url: `${GET_ALL_USERS_URL}/${companyId}`,
             type: 'GET',
             headers: headers,
             dataType: 'json',
@@ -792,7 +1017,12 @@ $(function () {
         return Array.isArray(dataObj) ? dataObj : (dataObj && Array.isArray(dataObj.items) ? dataObj.items : []);
     }
 
-    function loadRolesDropdown(targetSelect, initialSelection) {
+    function loadRolesDropdown(targetSelect, initialSelection, companyId) {
+        if (!companyId) {
+            targetSelect.setItems([], 'Select a company first');
+            return;
+        }
+
         const token = getAuthToken();
         const headers = { 'Accept': 'application/json' };
         if (token) {
@@ -809,7 +1039,7 @@ $(function () {
         }
 
         $.ajax({
-            url: GET_ALL_ROLES_URL,
+            url: `${GET_ALL_ROLES_URL}/${companyId}`,
             type: 'GET',
             headers: headers,
             dataType: 'json',
@@ -819,7 +1049,7 @@ $(function () {
                 $.ajax({
                     url: GET_ALL_ROLES_FALLBACK_URL,
                     type: 'GET',
-                    data: { PageNumber: 1, PageSize: 100 },
+                    data: { CompanyId: companyId, PageNumber: 1, PageSize: 100 },
                     headers: headers,
                     dataType: 'json',
                     cache: false,
@@ -837,9 +1067,13 @@ $(function () {
     }
 
     $btnOpenCreate.on('click', function () {
+        if (!currentCompany || !currentCompany.id) {
+            showToast('Please select a company first.', false);
+            return;
+        }
         $createAlert.addClass('d-none').text('');
-        loadUsersDropdown(userSelect);
-        loadRolesDropdown(roleSelect);
+        loadUsersDropdown(userSelect, null, currentCompany.id);
+        loadRolesDropdown(roleSelect, null, currentCompany.id);
         if (createModalInstance) {
             createModalInstance.show();
         }
@@ -933,8 +1167,9 @@ $(function () {
             ? `${mapping.userName || 'User'} (${mapping.userEmail})`
             : (mapping.userName || `User #${mapping.userId}`);
 
-        loadUsersDropdown(editUserSelect, { id: mapping.userId, label: userLabel });
-        loadRolesDropdown(editRoleSelect, { id: mapping.roleId, label: mapping.roleName || `Role #${mapping.roleId}` });
+        const companyId = mapping.companyId ?? mapping.CompanyId ?? (currentCompany ? currentCompany.id : null);
+        loadUsersDropdown(editUserSelect, { id: mapping.userId, label: userLabel }, companyId);
+        loadRolesDropdown(editRoleSelect, { id: mapping.roleId, label: mapping.roleName || `Role #${mapping.roleId}` }, companyId);
 
         if (editModalInstance) {
             editModalInstance.show();
@@ -1105,5 +1340,6 @@ $(function () {
 
     // Initial Load
     resolvePermissions();
-    loadMappings();
+    showState('select-company');
+    loadCompanies();
 });
