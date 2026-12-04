@@ -741,7 +741,7 @@ $(function () {
         currentPageSize = 10;
         $pageSizeFilter.val('10');
         currentPageNumber = 1;
-        applySearchAndRender();
+        loadUsers();
     });
 
     $btnRetry.on('click', function () {
