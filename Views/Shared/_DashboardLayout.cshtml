@@ -176,14 +176,7 @@
             }
             else
             {
-                var isEmployeeActive = string.Equals(currentController, "Employee", StringComparison.OrdinalIgnoreCase);
-                var isSettingsActive = (string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase) &&
-                                        string.Equals(currentAction, "ChangePassword", StringComparison.OrdinalIgnoreCase)) ||
-                                       (string.Equals(currentController, "Settings", StringComparison.OrdinalIgnoreCase) &&
-                                        (string.Equals(currentAction, "Roles", StringComparison.OrdinalIgnoreCase) ||
-                                         string.Equals(currentAction, "UserRoleMappings", StringComparison.OrdinalIgnoreCase) ||
-                                         string.Equals(currentAction, "SecurityManus", StringComparison.OrdinalIgnoreCase) ||
-                                         string.Equals(currentAction, "RolePermissions", StringComparison.OrdinalIgnoreCase)));
+                var isSuperAdminFallback = string.Equals(Context.Request.Cookies["rigidpro_is_super_admin"], "true", StringComparison.OrdinalIgnoreCase);
 
             <!-- Dashboard Item -->
             <li class="menu-item @(isDashboardActive ? "active" : "")">
@@ -194,6 +187,17 @@
                     </span>
                 </a>
             </li>
+
+            @if (isSuperAdminFallback)
+            {
+                var isEmployeeActive = string.Equals(currentController, "Employee", StringComparison.OrdinalIgnoreCase);
+                var isSettingsActive = (string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(currentAction, "ChangePassword", StringComparison.OrdinalIgnoreCase)) ||
+                                       (string.Equals(currentController, "Settings", StringComparison.OrdinalIgnoreCase) &&
+                                        (string.Equals(currentAction, "Roles", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(currentAction, "UserRoleMappings", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(currentAction, "SecurityManus", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(currentAction, "RolePermissions", StringComparison.OrdinalIgnoreCase)));
 
             <!-- Employee Item with Submenus -->
             <li class="menu-item has-submenu @(isEmployeeActive ? "active" : "")">
@@ -272,6 +276,7 @@
                     </ul>
                 </div>
             </li>
+            }
             }
         </ul>
     </aside>
