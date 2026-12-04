@@ -5,7 +5,7 @@
  * API Endpoints:
  *   GET {ApiBaseUrl}/api/Role/GetAllRoles (fallback: /api/Role/GetAll)
  *   GET {ApiBaseUrl}/api/SecurityManu/GetAllSecurityManus
- *   GET {ApiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/{roleId}
+ *   GET {ApiBaseUrl}/api/SecurityRolePermission/GetAll/{companyId}/{roleId}
  */
 
 $(function () {
@@ -23,7 +23,7 @@ $(function () {
     const GET_ALL_ROLES_URL = `${apiBaseUrl}/api/Role/GetAllRoles`;
     const GET_ALL_ROLES_FALLBACK_URL = `${apiBaseUrl}/api/Role/GetAll`;
     const GET_ALL_SECURITY_MANUS_URL = `${apiBaseUrl}/api/SecurityManu/GetAllSecurityManus`;
-    const GET_PERMISSIONS_BY_ROLE_URL = `${apiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId`;
+    const GET_PERMISSIONS_BY_ROLE_URL = `${apiBaseUrl}/api/SecurityRolePermission/GetAll`;
     const BASE_ROLE_PERMISSION_URL = `${apiBaseUrl}/api/SecurityRolePermission`;
 
     // Role Combobox Elements
@@ -386,10 +386,54 @@ $(function () {
         }
     });
 
+    function getCurrentUserCompanyId() {
+        try {
+            const userRaw = localStorage.getItem('user');
+            if (userRaw) {
+                const user = JSON.parse(userRaw);
+                const directId = user.companyId ?? user.CompanyId;
+                if (directId != null && directId !== '') {
+                    const parsed = parseInt(directId, 10);
+                    if (!isNaN(parsed)) return parsed;
+                }
+            }
+            const storedId = localStorage.getItem('companyId');
+            if (storedId != null && storedId !== '') {
+                const parsed = parseInt(storedId, 10);
+                if (!isNaN(parsed)) return parsed;
+            }
+        } catch (e) {}
+
+        const token = getAuthToken();
+        if (token && token.split('.').length === 3) {
+            try {
+                const base64Url = token.split('.')[1];
+                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
+                    return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                }).join(''));
+                const claims = JSON.parse(jsonPayload) || {};
+                const claimCompanyId = claims.CompanyId ?? claims.companyId ?? claims.companyid;
+                if (claimCompanyId != null && claimCompanyId !== '') {
+                    const parsed = parseInt(claimCompanyId, 10);
+                    if (!isNaN(parsed)) return parsed;
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+
     // 4. Load Menus & Role Permissions Together
     function loadRolePermissionMatrix(roleId) {
         if (!roleId) {
             showState('select-role');
+            return;
+        }
+
+        const companyId = (currentRole && (currentRole.companyId ?? currentRole.CompanyId)) ?? getCurrentUserCompanyId();
+        if (companyId == null || companyId === '') {
+            $errorMessageText.text('Company ID is required to load role permissions.');
+            showState('error');
             return;
         }
 
@@ -408,7 +452,7 @@ $(function () {
         });
 
         const permsReq = $.ajax({
-            url: `${GET_PERMISSIONS_BY_ROLE_URL}/${roleId}`,
+            url: `${GET_PERMISSIONS_BY_ROLE_URL}/${companyId}/${roleId}`,
             type: 'GET',
             dataType: 'json',
             headers: headers,

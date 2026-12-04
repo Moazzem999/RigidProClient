@@ -117,6 +117,33 @@ window.RigidProPermissions = (function () {
         return null;
     }
 
+    function getCurrentUserCompanyId() {
+        try {
+            const userRaw = localStorage.getItem('user');
+            if (userRaw) {
+                const user = JSON.parse(userRaw);
+                const directId = user.companyId ?? user.CompanyId;
+                if (directId != null && directId !== '') {
+                    const parsed = parseInt(directId, 10);
+                    if (!isNaN(parsed)) return parsed;
+                }
+            }
+            const storedId = localStorage.getItem('companyId');
+            if (storedId != null && storedId !== '') {
+                const parsed = parseInt(storedId, 10);
+                if (!isNaN(parsed)) return parsed;
+            }
+        } catch (e) {}
+
+        const claims = decodeJwtClaims(getAuthToken());
+        const claimCompanyId = claims.CompanyId ?? claims.companyId ?? claims.companyid;
+        if (claimCompanyId != null && claimCompanyId !== '') {
+            const parsed = parseInt(claimCompanyId, 10);
+            if (!isNaN(parsed)) return parsed;
+        }
+        return null;
+    }
+
     function resolvePagePermissions(options) {
         const controller = String((options && options.controller) || '').toLowerCase();
         const action = String((options && options.action) || '').toLowerCase();
@@ -183,11 +210,12 @@ window.RigidProPermissions = (function () {
         } catch (e) {}
 
         const roleId = getCurrentUserRoleId();
+        const companyId = getCurrentUserCompanyId();
         const token = getAuthToken();
-        if (!roleId || !token || typeof $ === 'undefined') return;
+        if (!roleId || companyId == null || !token || typeof $ === 'undefined') return;
 
         $.ajax({
-            url: `${apiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/${roleId}`,
+            url: `${apiBaseUrl}/api/SecurityRolePermission/GetAll/${companyId}/${roleId}`,
             type: 'GET',
             dataType: 'json',
             headers: {

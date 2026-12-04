@@ -126,9 +126,9 @@ $(function () {
         }
     }
 
-    function fetchAndStoreSidebarMenus(roleId, isSuperAdmin, token, expiresIn) {
+    function fetchAndStoreSidebarMenus(roleId, isSuperAdmin, token, expiresIn, companyId) {
         const deferred = $.Deferred();
-        if (!token || (!isSuperAdmin && !roleId)) {
+        if (!token || (!isSuperAdmin && (!roleId || companyId == null))) {
             saveRolePermissions([]);
             writeSidebarMenuCookies([], expiresIn);
             deferred.resolve();
@@ -199,7 +199,7 @@ $(function () {
         }
 
         const permsReq = $.ajax({
-            url: `${apiBaseUrl}/api/SecurityRolePermission/GetAllByRoleId/${roleId}`,
+            url: `${apiBaseUrl}/api/SecurityRolePermission/GetAll/${companyId}/${roleId}`,
             type: 'GET',
             dataType: 'json',
             headers: headers,
@@ -343,7 +343,7 @@ $(function () {
                         }
 
                         // Fetch role/SuperAdmin sidebar permissions once on login, store in cookie, then redirect
-                        fetchAndStoreSidebarMenus(roleId, isSuperAdmin, token, expiresIn).always(function () {
+                        fetchAndStoreSidebarMenus(roleId, isSuperAdmin, token, expiresIn, companyId).always(function () {
                             window.location.href = '/Dashboard';
                         });
                     } else {
