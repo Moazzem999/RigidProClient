@@ -27,6 +27,7 @@ public class DashboardController : Controller
         ViewBag.ApiBaseUrl = _configuration["ApiBaseUrl"] ?? "https://localhost:7148";
         ViewBag.UserDisplayName = System.Net.WebUtility.UrlDecode(Request.Cookies["userDisplayName"] ?? "");
         ViewBag.UserDisplayEmail = System.Net.WebUtility.UrlDecode(Request.Cookies["userDisplayEmail"] ?? "");
+        ViewBag.IsSuperAdmin = RigidProClient.Filters.MenuPermissionFilter.IsSuperAdmin(Request, token);
 
         return View();
     }

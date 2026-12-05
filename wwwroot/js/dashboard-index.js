@@ -9,6 +9,15 @@
 $(function () {
     'use strict';
 
+    const isSuperAdmin = (window.RigidProPermissions &&
+        typeof window.RigidProPermissions.isSuperAdmin === 'function' &&
+        window.RigidProPermissions.isSuperAdmin()) ||
+        String(localStorage.getItem('isSuperAdmin') || '').toLowerCase() === 'true';
+
+    if (isSuperAdmin) {
+        return;
+    }
+
     const $container = $('#dashboardIndexContainer');
     let apiBaseUrl = ($container.data('api-base-url') || 'https://localhost:7148').replace(/\/+$/, '');
 

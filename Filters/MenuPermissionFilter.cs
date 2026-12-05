@@ -115,7 +115,7 @@ public class MenuPermissionFilter : IActionFilter
     {
     }
 
-    private static bool IsSuperAdmin(HttpRequest request, string token)
+    public static bool IsSuperAdmin(HttpRequest request, string token)
     {
         if (TryIsSuperAdminFromJwt(token, out var fromJwt))
         {

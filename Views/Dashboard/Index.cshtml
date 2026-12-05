@@ -2,8 +2,19 @@
     Layout = "_DashboardLayout";
     ViewData["Title"] = "Dashboard Overview";
     var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+    var isSuperAdmin = ViewBag.IsSuperAdmin is bool sa && sa;
 }
 
+@if (isSuperAdmin)
+{
+    <!-- Dashboard Heading Area -->
+    <div class="dashboard-heading-area">
+        <h1 class="dashboard-title">Dashboard Overview</h1>
+        <p class="dashboard-subtitle">Manage your business and team members here.</p>
+    </div>
+}
+else
+{
 <style>
     .overview-cards-grid {
         display: grid;
@@ -229,4 +240,5 @@
 
 @section Scripts {
     <script src="~/js/dashboard-index.js" asp-append-version="true"></script>
+}
 }
