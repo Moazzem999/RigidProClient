@@ -372,7 +372,7 @@ $(function () {
 
         const rowsHtml = items.map((task, index) => {
             const id = task.id ?? (index + 1);
-            const empId = task.employeeId ?? '—';
+            const empCode = escapeHtml(task.employeeCode || '—');
             const empName = escapeHtml(task.employeeName || 'Unknown Employee');
             const initial = (task.employeeName || 'E').trim().charAt(0).toUpperCase();
             const title = escapeHtml(task.title || 'Untitled Task');
@@ -396,7 +396,7 @@ $(function () {
                             </div>
                             <div>
                                 <div class="fw-bold text-dark">${empName}</div>
-                                <span class="text-muted small">Emp ID: #${empId}</span>
+                                <span class="text-muted small">Code: ${empCode}</span>
                             </div>
                         </div>
                     </td>
@@ -515,7 +515,7 @@ $(function () {
         $('#modalTaskEmployeeSub').text(task.employeeName ? `Assigned to ${task.employeeName}` : 'Assigned Employee');
 
         $('#modalEmployeeName').text(task.employeeName || '—');
-        $('#modalEmployeeId').text(task.employeeId != null ? `#${task.employeeId}` : '—');
+        $('#modalEmployeeCode').text(task.employeeCode || '—');
         $('#modalScheduledOn').text(formatDateTime(task.scheduledOn));
         $('#modalTaskStatus').html(getTaskStatusBadgeHtml(task.taskStatus));
 
