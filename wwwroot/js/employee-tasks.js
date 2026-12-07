@@ -467,18 +467,18 @@ $(function () {
                         ${getTaskStatusBadgeHtml(task.taskStatus)}
                     </td>
                     <td class="text-end">
-                        <div class="dash-action-btn-group">
-                            <button type="button" class="dash-action-btn btn-view btn-view-task" data-task-id="${id}" title="Preview Task">
+                        <div class="employee-actions-group">
+                            <button type="button" class="btn-action-icon btn-action-view btn-view-task" data-task-id="${id}" title="Preview Task">
                                 <i class="bi bi-eye"></i>
                             </button>
                             ${taskPermissions.isModify ? `
-                            <button type="button" class="dash-action-btn btn-edit btn-edit-task" data-task-id="${id}" title="Edit Task">
-                                <i class="bi bi-pencil-square"></i>
+                            <button type="button" class="btn-action-icon btn-action-edit btn-edit-task" data-task-id="${id}" title="Update Task">
+                                <i class="bi bi-pencil-square" style="pointer-events: none;"></i>
                             </button>
                             ` : ''}
                             ${taskPermissions.isDelete ? `
-                            <button type="button" class="dash-action-btn btn-delete btn-delete-task" data-task-id="${id}" title="Delete Task">
-                                <i class="bi bi-trash"></i>
+                            <button type="button" class="btn-action-icon btn-action-delete btn-delete-task" data-task-id="${id}" title="Delete Task">
+                                <i class="bi bi-trash" style="pointer-events: none;"></i>
                             </button>
                             ` : ''}
                         </div>
