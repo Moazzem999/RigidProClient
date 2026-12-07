@@ -731,6 +731,7 @@ $(function () {
         const isModify = Boolean(perm && perm.isModify);
         const isDelete = Boolean(perm && perm.isDelete);
         const isReport = Boolean(perm && perm.isReport);
+        const isApproval = Boolean(perm && perm.isApproval);
 
         const rowClasses = [];
         if (isParentRow) {
@@ -763,6 +764,7 @@ $(function () {
             ? `<td class="text-center"></td>
                <td class="text-center"></td>
                <td class="text-center"></td>
+               <td class="text-center"></td>
                <td class="text-center"></td>`
             : `<td class="text-center">
                    <input type="checkbox" class="form-check-input perm-checkbox perm-insert" data-menu-id="${menu.id}" ${isInsert ? 'checked' : ''} />
@@ -775,6 +777,9 @@ $(function () {
                </td>
                <td class="text-center">
                    <input type="checkbox" class="form-check-input perm-checkbox perm-report" data-menu-id="${menu.id}" ${isReport ? 'checked' : ''} />
+               </td>
+               <td class="text-center">
+                   <input type="checkbox" class="form-check-input perm-checkbox perm-approval" data-menu-id="${menu.id}" ${isApproval ? 'checked' : ''} />
                </td>`;
 
         const permId = perm && perm.id ? perm.id : 0;
@@ -950,8 +955,9 @@ $(function () {
             const isModify = $row.find('.perm-modify').is(':checked');
             const isDelete = $row.find('.perm-delete').is(':checked');
             const isReport = $row.find('.perm-report').is(':checked');
+            const isApproval = $row.find('.perm-approval').is(':checked');
 
-            if (permId > 0 || isView || isInsert || isModify || isDelete || isReport) {
+            if (permId > 0 || isView || isInsert || isModify || isDelete || isReport || isApproval) {
                 payload.push({
                     id: permId,
                     roleId: roleId,
@@ -960,7 +966,8 @@ $(function () {
                     isInsert: isInsert,
                     isModify: isModify,
                     isDelete: isDelete,
-                    isReport: isReport
+                    isReport: isReport,
+                    isApproval: isApproval
                 });
             }
         });

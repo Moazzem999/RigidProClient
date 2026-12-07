@@ -185,7 +185,9 @@ window.RigidProPermissions = (function () {
                 isView: Boolean(p && p.isView),
                 isInsert: Boolean(p && p.isInsert),
                 isModify: Boolean(p && p.isModify),
-                isDelete: Boolean(p && p.isDelete)
+                isDelete: Boolean(p && p.isDelete),
+                isReport: Boolean(p && p.isReport),
+                isApproval: Boolean(p && p.isApproval)
             };
         }
 
@@ -194,7 +196,9 @@ window.RigidProPermissions = (function () {
                 isView: true,
                 isInsert: true,
                 isModify: true,
-                isDelete: true
+                isDelete: true,
+                isReport: true,
+                isApproval: true
             });
             return;
         }

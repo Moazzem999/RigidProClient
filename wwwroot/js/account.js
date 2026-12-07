@@ -196,7 +196,8 @@ $(function () {
                             isInsert: true,
                             isModify: true,
                             isDelete: true,
-                            isReport: true
+                            isReport: true,
+                            isApproval: true
                         };
                     });
 
@@ -260,7 +261,8 @@ $(function () {
                         isInsert: p.isInsert === true,
                         isModify: p.isModify === true,
                         isDelete: p.isDelete === true,
-                        isReport: p.isReport === true
+                        isReport: p.isReport === true,
+                        isApproval: p.isApproval === true
                     };
                 });
 
