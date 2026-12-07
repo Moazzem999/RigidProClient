@@ -644,7 +644,6 @@ $(function () {
             const mobile = escapeHtml(emp.mobile || '—');
             const email = escapeHtml(emp.email || '—');
             const joiningDate = formatDate(emp.joiningDate);
-            const salary = formatCurrency(emp.salary);
             const isActive = emp.status === 1 || emp.status === undefined;
             const fullPhotoUrl = getFullImageUrl(emp.imagePath);
 
@@ -686,9 +685,6 @@ $(function () {
                     </td>
                     <td>
                         <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>${joiningDate}</span>
-                    </td>
-                    <td>
-                        <span class="fw-bold text-dark">${salary}</span>
                     </td>
                     <td class="text-end">
                         <div class="employee-actions-group">
