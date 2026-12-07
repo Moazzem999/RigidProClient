@@ -82,7 +82,8 @@ $(function () {
     let taskPermissions = {
         isInsert: false,
         isModify: false,
-        isDelete: false
+        isDelete: false,
+        isApproval: false
     };
     let taskStatusMap = {
         1: 'Pending Approval',
@@ -91,10 +92,22 @@ $(function () {
         4: 'Completed'
     };
 
+    function applyTaskStatusApprovalRestrictions() {
+        const canApprove = Boolean(taskPermissions.isApproval);
+        $('#taskFormStatus option').each(function () {
+            const val = String($(this).val() || '').trim();
+            const text = String($(this).text() || '').trim().toLowerCase();
+            if (val === '2' || val === '3' || text === 'approved' || text === 'rejected') {
+                $(this).prop('disabled', !canApprove);
+            }
+        });
+    }
+
     function applyActionPermissions() {
         if (window.RigidProPermissions) {
             window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateTask', taskPermissions.isInsert);
         }
+        applyTaskStatusApprovalRestrictions();
     }
 
     function resolveTaskPermissions() {
@@ -107,7 +120,8 @@ $(function () {
                 taskPermissions = {
                     isInsert: Boolean(perms && perms.isInsert),
                     isModify: Boolean(perms && perms.isModify),
-                    isDelete: Boolean(perms && perms.isDelete)
+                    isDelete: Boolean(perms && perms.isDelete),
+                    isApproval: Boolean(perms && perms.isApproval)
                 };
                 applyActionPermissions();
                 if (currentTasksList.length > 0) {
@@ -241,6 +255,7 @@ $(function () {
             $taskStatusFilter.html(filterOptionsHtml.join(''));
             if (formOptionsHtml.length) {
                 $('#taskFormStatus').html(formOptionsHtml.join(''));
+                applyTaskStatusApprovalRestrictions();
             }
         });
     }
@@ -618,6 +633,7 @@ $(function () {
         $('#taskFormTitle').val('');
         $('#taskFormDescription').val('');
         $('#taskFormScheduledOn').val(toDateTimeLocalValue(new Date().toISOString()));
+        applyTaskStatusApprovalRestrictions();
         $('#taskFormStatus').val('1');
 
         if (formModalInstance) {
@@ -644,6 +660,7 @@ $(function () {
         $('#taskFormTitle').val(task.title || '');
         $('#taskFormDescription').val(task.description || '');
         $('#taskFormScheduledOn').val(toDateTimeLocalValue(task.scheduledOn));
+        applyTaskStatusApprovalRestrictions();
         $('#taskFormStatus').val(String(task.taskStatus ?? 1));
 
         if (formModalInstance) {
