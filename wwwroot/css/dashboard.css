@@ -568,9 +568,75 @@ body.dashboard-body.sidebar-open {
 @media (min-width: 992px) {
     .dashboard-sidebar {
         transform: translateX(0) !important;
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), width 0.2s ease;
     }
     body.sidebar-collapsed .dashboard-sidebar {
         transform: translateX(-100%) !important;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .dashboard-sidebar {
+        transform: translateX(0) !important;
+        width: 72px;
+        padding: 0.85rem 0.5rem;
+        box-shadow: 6px 0 28px rgba(0, 0, 0, 0.28);
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .sidebar-header {
+        justify-content: center !important;
+        padding-left: 0;
+        padding-right: 0;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .sidebar-brand {
+        justify-content: center;
+        width: 100%;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .brand-title {
+        font-size: 0.72rem !important;
+        text-align: center;
+        line-height: 1.15;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .sidebar-company-logo {
+        max-width: 52px;
+        max-height: 36px;
+        padding: 4px;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .sidebar-company-name {
+        max-width: 52px;
+        font-size: 0.7rem;
+        text-align: center;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .menu-link {
+        justify-content: center;
+        padding: 0.65rem 0.4rem;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .menu-link-inner {
+        justify-content: center;
+        gap: 0;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .menu-link-inner > span:not(.menu-icon),
+    body.sidebar-collapsed.sidebar-peek-icons .chevron-icon {
+        display: none !important;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .submenu-list {
+        padding-left: 0;
+        margin-left: 0;
+        border-left: none;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .submenu-link {
+        justify-content: center;
+        padding: 0.5rem 0.4rem;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .submenu-link > span {
+        display: none !important;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .submenu-icon {
+        margin: 0 !important;
+        font-size: 1.05rem;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .sidebar-footer {
+        padding: 0.65rem 0.2rem 0.2rem 0.2rem;
+        text-align: center;
+    }
+    body.sidebar-collapsed.sidebar-peek-icons .sidebar-footer-label {
+        display: none !important;
     }
     body.sidebar-collapsed .dashboard-main-wrapper {
         margin-left: 0;

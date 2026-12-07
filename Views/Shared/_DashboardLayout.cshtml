@@ -122,7 +122,7 @@
                 if (!hasDashboardInDynamic)
                 {
                     <li class="menu-item @(isDashboardActive ? "active" : "")">
-                        <a asp-controller="Dashboard" asp-action="Index" class="menu-link">
+                        <a asp-controller="Dashboard" asp-action="Index" class="menu-link" title="Dashboard">
                             <span class="menu-link-inner">
                                 <span class="menu-icon"><i class="bi bi-grid-fill"></i></span>
                                 <span>Dashboard</span>
@@ -147,7 +147,7 @@
                         var collapseId = $"dynSubmenu_{parent.Id}";
 
                         <li class="menu-item has-submenu @(isParentActive ? "active" : "")">
-                            <a href="#@collapseId" class="menu-link @(isParentActive ? "" : "collapsed")" data-bs-toggle="collapse" role="button" aria-expanded="@(isParentActive ? "true" : "false")" aria-controls="@collapseId">
+                            <a href="#@collapseId" class="menu-link @(isParentActive ? "" : "collapsed")" data-bs-toggle="collapse" role="button" aria-expanded="@(isParentActive ? "true" : "false")" aria-controls="@collapseId" title="@parent.Name">
                                 <span class="menu-link-inner">
                                     <span class="menu-icon"><i class="@parentIcon"></i></span>
                                     <span>@parent.Name</span>
@@ -168,7 +168,7 @@
                                             : "#";
 
                                         <li class="submenu-item @(isChildActive ? "active" : "")">
-                                            <a href="@childHref" class="submenu-link">
+                                            <a href="@childHref" class="submenu-link" title="@child.Name">
                                                 <i class="@childIcon"></i>
                                                 <span>@child.Name</span>
                                             </a>
@@ -189,7 +189,7 @@
                             : "#";
 
                         <li class="menu-item @(isSingleActive ? "active" : "")">
-                            <a href="@singleHref" class="menu-link">
+                            <a href="@singleHref" class="menu-link" title="@parent.Name">
                                 <span class="menu-link-inner">
                                     <span class="menu-icon"><i class="@parentIcon"></i></span>
                                     <span>@parent.Name</span>
@@ -205,7 +205,7 @@
 
             <!-- Dashboard Item -->
             <li class="menu-item @(isDashboardActive ? "active" : "")">
-                <a asp-controller="Dashboard" asp-action="Index" class="menu-link">
+                <a asp-controller="Dashboard" asp-action="Index" class="menu-link" title="Dashboard">
                     <span class="menu-link-inner">
                         <span class="menu-icon"><i class="bi bi-grid-fill"></i></span>
                         <span>Dashboard</span>
@@ -227,7 +227,7 @@
 
             <!-- Settings Item with Submenus -->
             <li class="menu-item has-submenu @(isSettingsActive ? "active" : "")">
-                <a href="#settingsSubmenu" class="menu-link @(isSettingsActive ? "" : "collapsed")" data-bs-toggle="collapse" role="button" aria-expanded="@(isSettingsActive ? "true" : "false")" aria-controls="settingsSubmenu">
+                <a href="#settingsSubmenu" class="menu-link @(isSettingsActive ? "" : "collapsed")" data-bs-toggle="collapse" role="button" aria-expanded="@(isSettingsActive ? "true" : "false")" aria-controls="settingsSubmenu" title="Settings">
                     <span class="menu-link-inner">
                         <span class="menu-icon"><i class="bi bi-gear-fill"></i></span>
                         <span>Settings</span>
@@ -579,6 +579,7 @@
 
             if (desktopToggleBtn) {
                 desktopToggleBtn.addEventListener('click', function () {
+                    document.body.classList.remove('sidebar-peek-icons');
                     document.body.classList.toggle('sidebar-collapsed');
                     try {
                         localStorage.setItem(
@@ -587,6 +588,29 @@
                         );
                     } catch (e) {}
                     updateDesktopToggleUi();
+                });
+            }
+
+            // Icon-only peek when mouse moves to the far-left edge while collapsed on desktop
+            document.addEventListener('mousemove', function (e) {
+                if (window.innerWidth < 992 || !document.body.classList.contains('sidebar-collapsed')) {
+                    document.body.classList.remove('sidebar-peek-icons');
+                    return;
+                }
+                if (e.clientX <= 14) {
+                    document.body.classList.add('sidebar-peek-icons');
+                } else if (document.body.classList.contains('sidebar-peek-icons') && e.clientX > 78) {
+                    if (!sidebar || !sidebar.matches(':hover')) {
+                        document.body.classList.remove('sidebar-peek-icons');
+                    }
+                }
+            });
+
+            if (sidebar) {
+                sidebar.addEventListener('mouseleave', function () {
+                    if (document.body.classList.contains('sidebar-collapsed')) {
+                        document.body.classList.remove('sidebar-peek-icons');
+                    }
                 });
             }
 
