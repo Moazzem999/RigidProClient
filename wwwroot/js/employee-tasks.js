@@ -20,6 +20,7 @@ $(function () {
     const GET_TASKS_URL = `${apiBaseUrl}/api/EmployeeTask/GetAll`;
     const TASK_BASE_URL = `${apiBaseUrl}/api/EmployeeTask`;
     const GET_TASK_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllTaskStatus`;
+    const GET_EMPLOYEE_BY_NAME_URL = `${apiBaseUrl}/api/Employees/GetByName`;
 
     // Table & State containers
     const $table = $('#taskTable');
@@ -79,6 +80,8 @@ $(function () {
     let isFetching = false;
     let searchDebounceTimer = null;
     let pendingDeleteTaskId = null;
+    let activeModalTaskStatus = '1';
+    let empSearchDebounceTimer = null;
     let taskPermissions = {
         isInsert: false,
         isModify: false,
@@ -92,13 +95,44 @@ $(function () {
         4: 'Completed'
     };
 
+    function getCurrentUserContext() {
+        let roleName = localStorage.getItem('roleName') || '';
+        let isSuperAdmin = String(localStorage.getItem('isSuperAdmin') || '').toLowerCase() === 'true';
+        let empIdRaw = localStorage.getItem('employeeId') || '';
+
+        try {
+            const userRaw = localStorage.getItem('user');
+            if (userRaw) {
+                const user = JSON.parse(userRaw);
+                if (!roleName) roleName = user.roleName || user.RoleName || '';
+                if (!isSuperAdmin) isSuperAdmin = user.isSuperAdmin === true || String(user.isSuperAdmin || user.IsSuperAdmin || '').toLowerCase() === 'true';
+                if (!empIdRaw && (user.employeeId != null || user.EmployeeId != null)) {
+                    empIdRaw = String(user.employeeId ?? user.EmployeeId);
+                }
+            }
+        } catch (e) {}
+
+        const employeeId = /^\d+$/.test(String(empIdRaw).trim()) ? parseInt(String(empIdRaw).trim(), 10) : 0;
+        const isAdminUser = isSuperAdmin || String(roleName).trim().toLowerCase() === 'admin' || employeeId <= 0;
+
+        return {
+            isAdminUser: isAdminUser,
+            employeeId: employeeId
+        };
+    }
+
     function applyTaskStatusApprovalRestrictions() {
         const canApprove = Boolean(taskPermissions.isApproval);
+        const canComplete = activeModalTaskStatus === '2' || activeModalTaskStatus === '4';
         $('#taskFormStatus option').each(function () {
             const val = String($(this).val() || '').trim();
             const text = String($(this).text() || '').trim().toLowerCase();
             if (val === '2' || val === '3' || text === 'approved' || text === 'rejected') {
                 $(this).prop('disabled', !canApprove);
+            } else if (val === '4' || text === 'completed') {
+                $(this).prop('disabled', !canComplete);
+            } else {
+                $(this).prop('disabled', false);
             }
         });
     }
@@ -622,7 +656,73 @@ $(function () {
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
+    function searchEmployeesForTaskModal(term) {
+        const $dropdown = $('#taskFormEmployeeDropdown');
+        const $spinner = $('#taskFormEmployeeSpinner');
+
+        if (!term || term.trim().length === 0) {
+            $dropdown.addClass('d-none').empty();
+            return;
+        }
+
+        $spinner.removeClass('d-none');
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        $.ajax({
+            url: `${GET_EMPLOYEE_BY_NAME_URL}/${encodeURIComponent(term.trim())}`,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            cache: false,
+            timeout: 12000
+        }).done(function (response) {
+            const employees = (response && response.succeeded !== false && Array.isArray(response.data))
+                ? response.data
+                : (Array.isArray(response) ? response : []);
+
+            if (!employees.length) {
+                $dropdown.html('<li class="px-3 py-2 text-muted small">No matching employees found.</li>').removeClass('d-none');
+                return;
+            }
+
+            const itemsHtml = employees.map(function (emp) {
+                const empId = emp.id ?? 0;
+                const empName = escapeHtml(emp.name || 'Unnamed');
+                const empCode = escapeHtml(emp.employeeCode || '');
+                const designation = escapeHtml(emp.designation || '');
+                const initial = (emp.name || 'E').trim().charAt(0).toUpperCase();
+                const photoUrl = getFullImageUrl(emp.imagePath);
+
+                const avatarHtml = photoUrl
+                    ? `<img src="${photoUrl}" alt="${empName}" class="task-emp-avatar" onerror="this.style.display='none'" />`
+                    : `<div class="task-emp-avatar">${initial}</div>`;
+
+                return `
+                    <li class="task-emp-item" data-emp-id="${empId}" data-emp-name="${empName}" data-emp-code="${empCode}">
+                        ${avatarHtml}
+                        <div class="min-width-0">
+                            <div class="fw-semibold text-dark small text-truncate">${empName} ${empCode ? `<span class="text-primary">(${empCode})</span>` : ''}</div>
+                            ${designation ? `<div class="text-muted" style="font-size: 0.75rem;">${designation}</div>` : ''}
+                        </div>
+                    </li>
+                `;
+            }).join('');
+
+            $dropdown.html(itemsHtml).removeClass('d-none');
+        }).fail(function () {
+            $dropdown.html('<li class="px-3 py-2 text-danger small">Unable to search employees.</li>').removeClass('d-none');
+        }).always(function () {
+            $spinner.addClass('d-none');
+        });
+    }
+
     function openCreateTaskModal() {
+        const userCtx = getCurrentUserContext();
         $('#taskFormAlert').addClass('d-none').text('');
         $('#taskFormId').val('0');
         $('#taskFormModalTitle').text('Create Task');
@@ -630,9 +730,21 @@ $(function () {
         $('#taskFormModalSub').text('Schedule and assign a new employee task');
         $('#btnSubmitTaskFormText').text('Save Task');
 
+        $('#taskFormEmployeeDropdown').addClass('d-none').empty();
+        if (userCtx.isAdminUser) {
+            $('#taskFormEmployeeGroup').removeClass('d-none');
+            $('#taskFormEmployeeId').val('0');
+            $('#taskFormEmployeeSearch').val('');
+            $('#taskFormSelectedEmployeeHint').addClass('d-none').text('');
+        } else {
+            $('#taskFormEmployeeGroup').addClass('d-none');
+            $('#taskFormEmployeeId').val(String(userCtx.employeeId || 0));
+        }
+
         $('#taskFormTitle').val('');
         $('#taskFormDescription').val('');
         $('#taskFormScheduledOn').val(toDateTimeLocalValue(new Date().toISOString()));
+        activeModalTaskStatus = '1';
         applyTaskStatusApprovalRestrictions();
         $('#taskFormStatus').val('1');
 
@@ -650,6 +762,9 @@ $(function () {
             return;
         }
 
+        const userCtx = getCurrentUserContext();
+        const empId = task.employeeId ?? userCtx.employeeId ?? 0;
+
         $('#taskFormAlert').addClass('d-none').text('');
         $('#taskFormId').val(String(task.id));
         $('#taskFormModalTitle').text('Update Task');
@@ -657,11 +772,27 @@ $(function () {
         $('#taskFormModalSub').text(task.employeeName ? `Assigned to ${task.employeeName}` : 'Modify task schedule and status');
         $('#btnSubmitTaskFormText').text('Update Task');
 
+        $('#taskFormEmployeeDropdown').addClass('d-none').empty();
+        $('#taskFormEmployeeId').val(String(empId));
+        if (userCtx.isAdminUser) {
+            const empLabel = `${task.employeeName || ''}${task.employeeCode ? ` (${task.employeeCode})` : ''}`.trim();
+            $('#taskFormEmployeeGroup').removeClass('d-none');
+            $('#taskFormEmployeeSearch').val(empLabel);
+            if (empId > 0 && empLabel) {
+                $('#taskFormSelectedEmployeeHint').removeClass('d-none').text(`Selected: ${empLabel}`);
+            } else {
+                $('#taskFormSelectedEmployeeHint').addClass('d-none').text('');
+            }
+        } else {
+            $('#taskFormEmployeeGroup').addClass('d-none');
+        }
+
         $('#taskFormTitle').val(task.title || '');
         $('#taskFormDescription').val(task.description || '');
         $('#taskFormScheduledOn').val(toDateTimeLocalValue(task.scheduledOn));
+        activeModalTaskStatus = String(task.taskStatus ?? 1);
         applyTaskStatusApprovalRestrictions();
-        $('#taskFormStatus').val(String(task.taskStatus ?? 1));
+        $('#taskFormStatus').val(activeModalTaskStatus);
 
         if (formModalInstance) {
             formModalInstance.show();
@@ -690,8 +821,10 @@ $(function () {
     }
 
     function submitTaskForm() {
+        const userCtx = getCurrentUserContext();
         const id = parseInt($('#taskFormId').val(), 10) || 0;
         const isUpdate = id > 0;
+        const employeeId = parseInt($('#taskFormEmployeeId').val(), 10) || 0;
         const title = ($('#taskFormTitle').val() || '').trim();
         const description = ($('#taskFormDescription').val() || '').trim();
         const scheduledOnVal = $('#taskFormScheduledOn').val();
@@ -700,6 +833,11 @@ $(function () {
         const $alert = $('#taskFormAlert');
         $alert.addClass('d-none').text('');
 
+        if (userCtx.isAdminUser && employeeId <= 0) {
+            $alert.removeClass('d-none').text('Please search and select an employee.');
+            $('#taskFormEmployeeSearch').focus();
+            return;
+        }
         if (!title) {
             $alert.removeClass('d-none').text('Title is required.');
             $('#taskFormTitle').focus();
@@ -720,6 +858,7 @@ $(function () {
 
         const payload = {
             id: id,
+            employeeId: employeeId,
             title: title,
             description: description,
             scheduledOn: scheduledDate.toISOString(),
@@ -855,6 +994,42 @@ $(function () {
 
     $btnOpenCreate.on('click', function () {
         openCreateTaskModal();
+    });
+
+    $('#taskFormEmployeeSearch').on('input', function () {
+        const term = $(this).val() || '';
+        $('#taskFormEmployeeId').val('0');
+        $('#taskFormSelectedEmployeeHint').addClass('d-none').text('');
+
+        if (empSearchDebounceTimer) clearTimeout(empSearchDebounceTimer);
+        empSearchDebounceTimer = setTimeout(function () {
+            searchEmployeesForTaskModal(term);
+        }, 300);
+    });
+
+    $('#taskFormEmployeeDropdown').on('click', '.task-emp-item', function () {
+        const empId = $(this).data('emp-id');
+        const empName = $(this).data('emp-name') || '';
+        const empCode = $(this).data('emp-code') || '';
+        const label = `${empName}${empCode ? ` (${empCode})` : ''}`.trim();
+
+        $('#taskFormEmployeeId').val(String(empId));
+        $('#taskFormEmployeeSearch').val(label);
+        $('#taskFormSelectedEmployeeHint').removeClass('d-none').text(`Selected: ${label}`);
+        $('#taskFormEmployeeDropdown').addClass('d-none').empty();
+    });
+
+    $('#btnClearTaskFormEmployee').on('click', function () {
+        $('#taskFormEmployeeId').val('0');
+        $('#taskFormEmployeeSearch').val('').focus();
+        $('#taskFormSelectedEmployeeHint').addClass('d-none').text('');
+        $('#taskFormEmployeeDropdown').addClass('d-none').empty();
+    });
+
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('.task-emp-search-wrap').length) {
+            $('#taskFormEmployeeDropdown').addClass('d-none');
+        }
     });
 
     $('#taskForm').on('submit', function (e) {
