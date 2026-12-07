@@ -115,12 +115,15 @@ body.dashboard-body.sidebar-open {
 }
 
 .sidebar-company-logo {
-    max-height: 40px;
-    max-width: 175px;
+    max-height: 46px;
+    max-width: 190px;
     width: auto;
     height: auto;
     object-fit: contain;
-    border-radius: 6px;
+    background-color: #ffffff;
+    padding: 6px 10px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
     display: block;
 }
 
