@@ -18,6 +18,7 @@ $(function () {
     }
 
     const GET_TASKS_URL = `${apiBaseUrl}/api/EmployeeTask/GetAll`;
+    const GET_TASK_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllTaskStatus`;
 
     // Table & State containers
     const $table = $('#taskTable');
@@ -34,6 +35,7 @@ $(function () {
     // Controls
     const $searchInput = $('#taskSearchInput');
     const $searchClearBtn = $('#taskSearchClear');
+    const $taskStatusFilter = $('#taskStatusFilter');
     const $pageSizeSelect = $('#taskPageSizeSelect');
     const $refreshBtn = $('#btnRefreshTasks');
     const $btnRetry = $('#btnRetryTasks');
@@ -54,6 +56,7 @@ $(function () {
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
+    let currentTaskStatus = '';
     let currentTotalCount = 0;
     let currentTotalPages = 1;
     let hasPreviousPage = false;
@@ -61,6 +64,12 @@ $(function () {
     let currentTasksList = [];
     let isFetching = false;
     let searchDebounceTimer = null;
+    let taskStatusMap = {
+        1: 'Pending Approval',
+        2: 'Approved',
+        3: 'Rejected',
+        4: 'Completed'
+    };
 
     // 3. Helper Functions
     function escapeHtml(text) {
@@ -129,6 +138,61 @@ $(function () {
         return token;
     }
 
+    function getTaskStatusBadgeHtml(statusId) {
+        const numericId = parseInt(statusId, 10);
+        const label = escapeHtml(taskStatusMap[numericId] || (statusId != null ? `Status #${statusId}` : 'Unknown'));
+        let badgeClass = 'bg-secondary-subtle text-secondary border border-secondary-subtle';
+
+        if (numericId === 1) {
+            badgeClass = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+        } else if (numericId === 2) {
+            badgeClass = 'bg-primary-subtle text-primary border border-primary-subtle';
+        } else if (numericId === 3) {
+            badgeClass = 'bg-danger-subtle text-danger border border-danger-subtle';
+        } else if (numericId === 4) {
+            badgeClass = 'bg-success-subtle text-success border border-success-subtle';
+        }
+
+        return `<span class="badge ${badgeClass} rounded-pill px-2 py-1 fw-semibold">${label}</span>`;
+    }
+
+    function loadTaskStatuses() {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        $.ajax({
+            url: GET_TASK_STATUS_URL,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            cache: false,
+            timeout: 10000
+        }).done(function (response) {
+            const items = (response && response.succeeded !== false && Array.isArray(response.data))
+                ? response.data
+                : (Array.isArray(response) ? response : []);
+
+            if (!items.length) return;
+
+            const updatedMap = {};
+            const optionsHtml = ['<option value="">All Statuses</option>'];
+
+            items.forEach(function (item) {
+                if (item && item.id != null) {
+                    const name = String(item.name || '').trim();
+                    updatedMap[item.id] = name || `Status #${item.id}`;
+                    optionsHtml.push(`<option value="${item.id}">${escapeHtml(updatedMap[item.id])}</option>`);
+                }
+            });
+
+            taskStatusMap = updatedMap;
+            $taskStatusFilter.html(optionsHtml.join(''));
+        });
+    }
+
     function showToast(message, iconClass = 'bi bi-check-circle-fill text-success') {
         if (!$toast.length) return;
         if (toastTimeout) clearTimeout(toastTimeout);
@@ -184,6 +248,7 @@ $(function () {
         currentPageNumber = pageNumber;
         const searchTerm = ($searchInput.val() || '').trim();
         currentSearchTerm = searchTerm;
+        currentTaskStatus = ($taskStatusFilter.val() || '').trim();
         currentPageSize = parseInt($pageSizeSelect.val(), 10) || 10;
 
         if (searchTerm.length > 0) {
@@ -210,6 +275,9 @@ $(function () {
 
         if (searchTerm) {
             queryParams.SearchTerm = searchTerm;
+        }
+        if (currentTaskStatus !== '') {
+            queryParams.TaskStatus = currentTaskStatus;
         }
 
         $.ajax({
@@ -291,7 +359,7 @@ $(function () {
     // 6. Render Table Rows
     function renderTaskTable(items) {
         if (!items || items.length === 0) {
-            if (currentSearchTerm.length > 0) {
+            if (currentSearchTerm.length > 0 || currentTaskStatus !== '') {
                 showState('no-results');
             } else {
                 showState('empty');
@@ -342,6 +410,9 @@ $(function () {
                     </td>
                     <td>
                         <span class="text-muted small"><i class="bi bi-calendar-event me-1"></i>${scheduledOn}</span>
+                    </td>
+                    <td>
+                        ${getTaskStatusBadgeHtml(task.taskStatus)}
                     </td>
                     <td class="text-end">
                         <div class="dash-action-btn-group">
@@ -446,6 +517,7 @@ $(function () {
         $('#modalEmployeeName').text(task.employeeName || '—');
         $('#modalEmployeeId').text(task.employeeId != null ? `#${task.employeeId}` : '—');
         $('#modalScheduledOn').text(formatDateTime(task.scheduledOn));
+        $('#modalTaskStatus').html(getTaskStatusBadgeHtml(task.taskStatus));
 
         $('#modalTaskTitleBody').text(task.title || '—');
         $('#modalTaskDescription').text(task.description || 'No description provided.');
@@ -454,6 +526,8 @@ $(function () {
         $('#modalTaskUpdatedOn').text(formatDateTime(task.updatedOn));
         $('#modalTaskCreatedBy').text(task.createdBy != null ? `#${task.createdBy}` : '—');
         $('#modalTaskUpdatedBy').text(task.updatedBy != null ? `#${task.updatedBy}` : '—');
+        $('#modalTaskApprovedBy').text(task.approvedByName || (task.approvedBy != null ? `#${task.approvedBy}` : '—'));
+        $('#modalTaskApprovedOn').text(formatDateTime(task.approvedOn));
 
         if (detailModalInstance) {
             detailModalInstance.show();
@@ -476,6 +550,10 @@ $(function () {
     });
 
     $pageSizeSelect.on('change', function () {
+        fetchTasks(1);
+    });
+
+    $taskStatusFilter.on('change', function () {
         fetchTasks(1);
     });
 
@@ -524,5 +602,6 @@ $(function () {
     });
 
     // 10. Initial API Call
+    loadTaskStatuses();
     fetchTasks(1);
 });

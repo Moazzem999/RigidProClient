@@ -279,7 +279,7 @@
                 </div>
             </div>
 
-            <!-- Toolbar Controls: Search & Page Size -->
+            <!-- Toolbar Controls: Search, Status Filter & Page Size -->
             <div class="dash-toolbar-controls">
                 <!-- Search Input with Clear Button -->
                 <div class="dash-search-group">
@@ -292,6 +292,14 @@
                     <button type="button" class="dash-search-clear" id="taskSearchClear" title="Clear search">
                         <i class="bi bi-x-lg"></i>
                     </button>
+                </div>
+
+                <!-- Task Status Filter -->
+                <div class="d-flex align-items-center gap-2">
+                    <label for="taskStatusFilter" class="small text-muted text-nowrap d-none d-sm-inline">Status:</label>
+                    <select id="taskStatusFilter" class="form-select form-select-sm" style="width: 175px; border-radius: 8px;">
+                        <option value="">All Statuses</option>
+                    </select>
                 </div>
 
                 <!-- Page Size Selector -->
@@ -317,6 +325,7 @@
                         <th style="min-width: 170px;">Title</th>
                         <th style="min-width: 240px;">Description</th>
                         <th style="min-width: 175px;">Scheduled On</th>
+                        <th style="min-width: 145px;">Status</th>
                         <th class="text-end" style="width: 85px;">Action</th>
                     </tr>
                 </thead>
@@ -415,17 +424,21 @@
                         <span>Assignment &amp; Schedule</span>
                     </div>
                     <div class="row g-3">
-                        <div class="col-sm-5 emp-label-val">
+                        <div class="col-sm-4 emp-label-val">
                             <span class="emp-label">Employee Name</span>
                             <span class="emp-value" id="modalEmployeeName">—</span>
                         </div>
-                        <div class="col-sm-3 emp-label-val">
-                            <span class="emp-label">Employee ID</span>
+                        <div class="col-sm-2 emp-label-val">
+                            <span class="emp-label">Emp ID</span>
                             <span class="emp-value" id="modalEmployeeId">—</span>
                         </div>
-                        <div class="col-sm-4 emp-label-val">
+                        <div class="col-sm-3 emp-label-val">
                             <span class="emp-label">Scheduled On</span>
                             <span class="emp-value text-primary" id="modalScheduledOn">—</span>
+                        </div>
+                        <div class="col-sm-3 emp-label-val">
+                            <span class="emp-label">Status</span>
+                            <div id="modalTaskStatus">—</div>
                         </div>
                     </div>
                 </div>
@@ -464,6 +477,12 @@
                         </div>
                         <div class="col-sm-6">
                             <span><i class="bi bi-person-check me-1"></i>Updated By: <strong class="text-dark" id="modalTaskUpdatedBy">—</strong></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span><i class="bi bi-patch-check me-1"></i>Approved By: <strong class="text-dark" id="modalTaskApprovedBy">—</strong></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span><i class="bi bi-calendar-check me-1"></i>Approved On: <strong class="text-dark" id="modalTaskApprovedOn">—</strong></span>
                         </div>
                     </div>
                 </div>
