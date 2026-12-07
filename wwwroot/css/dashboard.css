@@ -358,6 +358,7 @@ body.dashboard-body.sidebar-open {
     min-width: 0;
     width: calc(100% - var(--dash-sidebar-width));
     background-color: var(--dash-body-bg);
+    transition: margin-left 0.3s cubic-bezier(0.16, 1, 0.3, 1), width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dashboard-topbar {
@@ -567,6 +568,13 @@ body.dashboard-body.sidebar-open {
 @media (min-width: 992px) {
     .dashboard-sidebar {
         transform: translateX(0) !important;
+    }
+    body.sidebar-collapsed .dashboard-sidebar {
+        transform: translateX(-100%) !important;
+    }
+    body.sidebar-collapsed .dashboard-main-wrapper {
+        margin-left: 0;
+        width: 100%;
     }
     .sidebar-backdrop {
         display: none !important;

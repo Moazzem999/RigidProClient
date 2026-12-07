@@ -40,6 +40,15 @@
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
 </head>
 <body class="dashboard-body">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('rigidpro_sidebar_collapsed') === 'true') {
+                    document.body.classList.add('sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     <!-- Left Navigation Sidebar -->
     <aside class="dashboard-sidebar" id="dashboardSidebar">
@@ -296,10 +305,13 @@
     <div class="dashboard-main-wrapper">
         <!-- Top Sticky Header Navigation -->
         <header class="dashboard-topbar">
-            <!-- Mobile Toggle & Brand Indicator -->
+            <!-- Mobile & Desktop Toggle & Brand Indicator -->
             <div class="topbar-left-controls d-flex align-items-center gap-2">
                 <button type="button" class="btn btn-sm btn-light border d-lg-none sidebar-toggle-btn shadow-sm" id="sidebarToggleBtn" aria-label="Toggle menu" title="Toggle menu">
                     <i class="bi bi-list fs-5"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-light border d-none d-lg-inline-flex align-items-center justify-content-center sidebar-toggle-btn shadow-sm" id="desktopSidebarToggleBtn" aria-label="Toggle sidebar" title="Collapse sidebar">
+                    <i class="bi bi-layout-sidebar-inset fs-6"></i>
                 </button>
                 <div class="d-lg-none fw-bold fs-5 brand-text-mobile ms-1">
                     <span class="text-primary-blue">RigidPro</span> <span class="text-dark">Soft</span>
@@ -547,11 +559,36 @@
             populateUserProfile();
             loadSidebarCompanyBrand();
 
-            // Mobile Sidebar Interactions
+            // Mobile & Desktop Sidebar Interactions
             const sidebar = document.getElementById('dashboardSidebar');
             const toggleBtn = document.getElementById('sidebarToggleBtn');
+            const desktopToggleBtn = document.getElementById('desktopSidebarToggleBtn');
             const closeBtn = document.getElementById('sidebarCloseBtn');
             const backdrop = document.getElementById('sidebarBackdrop');
+
+            function updateDesktopToggleUi() {
+                if (!desktopToggleBtn) return;
+                const isCollapsed = document.body.classList.contains('sidebar-collapsed');
+                desktopToggleBtn.setAttribute('title', isCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
+                const iconEl = desktopToggleBtn.querySelector('i');
+                if (iconEl) {
+                    iconEl.className = isCollapsed ? 'bi bi-layout-sidebar fs-6' : 'bi bi-layout-sidebar-inset fs-6';
+                }
+            }
+            updateDesktopToggleUi();
+
+            if (desktopToggleBtn) {
+                desktopToggleBtn.addEventListener('click', function () {
+                    document.body.classList.toggle('sidebar-collapsed');
+                    try {
+                        localStorage.setItem(
+                            'rigidpro_sidebar_collapsed',
+                            document.body.classList.contains('sidebar-collapsed') ? 'true' : 'false'
+                        );
+                    } catch (e) {}
+                    updateDesktopToggleUi();
+                });
+            }
 
             function openSidebar() {
                 if (sidebar) sidebar.classList.add('show');
