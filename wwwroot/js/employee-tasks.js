@@ -82,6 +82,7 @@ $(function () {
     let pendingDeleteTaskId = null;
     let activeModalTaskStatus = '1';
     let empSearchDebounceTimer = null;
+    let activeEmpSearchIndex = -1;
     let taskPermissions = {
         isInsert: false,
         isModify: false,
@@ -661,6 +662,7 @@ $(function () {
         const $spinner = $('#taskFormEmployeeSpinner');
 
         if (!term || term.trim().length === 0) {
+            activeEmpSearchIndex = -1;
             $dropdown.addClass('d-none').empty();
             return;
         }
@@ -713,6 +715,7 @@ $(function () {
                 `;
             }).join('');
 
+            activeEmpSearchIndex = -1;
             $dropdown.html(itemsHtml).removeClass('d-none');
         }).fail(function () {
             $dropdown.html('<li class="px-3 py-2 text-danger small">Unable to search employees.</li>').removeClass('d-none');
@@ -996,8 +999,34 @@ $(function () {
         openCreateTaskModal();
     });
 
+    function selectTaskFormEmployeeItem($item) {
+        if (!$item || !$item.length) return;
+        const empId = $item.data('emp-id');
+        const empName = $item.data('emp-name') || '';
+        const empCode = $item.data('emp-code') || '';
+        const label = `${empName}${empCode ? ` (${empCode})` : ''}`.trim();
+
+        $('#taskFormEmployeeId').val(String(empId));
+        $('#taskFormEmployeeSearch').val(label);
+        $('#taskFormSelectedEmployeeHint').removeClass('d-none').text(`Selected: ${label}`);
+        $('#taskFormEmployeeDropdown').addClass('d-none').empty();
+        activeEmpSearchIndex = -1;
+    }
+
+    function updateEmpDropdownHighlight($items) {
+        $items.removeClass('active');
+        if (activeEmpSearchIndex >= 0 && activeEmpSearchIndex < $items.length) {
+            const $active = $items.eq(activeEmpSearchIndex).addClass('active');
+            const el = $active[0];
+            if (el && typeof el.scrollIntoView === 'function') {
+                el.scrollIntoView({ block: 'nearest' });
+            }
+        }
+    }
+
     $('#taskFormEmployeeSearch').on('input', function () {
         const term = $(this).val() || '';
+        activeEmpSearchIndex = -1;
         $('#taskFormEmployeeId').val('0');
         $('#taskFormSelectedEmployeeHint').addClass('d-none').text('');
 
@@ -1007,19 +1036,39 @@ $(function () {
         }, 300);
     });
 
-    $('#taskFormEmployeeDropdown').on('click', '.task-emp-item', function () {
-        const empId = $(this).data('emp-id');
-        const empName = $(this).data('emp-name') || '';
-        const empCode = $(this).data('emp-code') || '';
-        const label = `${empName}${empCode ? ` (${empCode})` : ''}`.trim();
+    $('#taskFormEmployeeSearch').on('keydown', function (e) {
+        const $dropdown = $('#taskFormEmployeeDropdown');
+        if ($dropdown.hasClass('d-none')) return;
 
-        $('#taskFormEmployeeId').val(String(empId));
-        $('#taskFormEmployeeSearch').val(label);
-        $('#taskFormSelectedEmployeeHint').removeClass('d-none').text(`Selected: ${label}`);
-        $('#taskFormEmployeeDropdown').addClass('d-none').empty();
+        const $items = $dropdown.find('.task-emp-item');
+        if (!$items.length) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeEmpSearchIndex = (activeEmpSearchIndex + 1) % $items.length;
+            updateEmpDropdownHighlight($items);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeEmpSearchIndex = activeEmpSearchIndex <= 0 ? $items.length - 1 : activeEmpSearchIndex - 1;
+            updateEmpDropdownHighlight($items);
+        } else if (e.key === 'Enter') {
+            if (activeEmpSearchIndex >= 0 && activeEmpSearchIndex < $items.length) {
+                e.preventDefault();
+                selectTaskFormEmployeeItem($items.eq(activeEmpSearchIndex));
+            }
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            $dropdown.addClass('d-none');
+            activeEmpSearchIndex = -1;
+        }
+    });
+
+    $('#taskFormEmployeeDropdown').on('click', '.task-emp-item', function () {
+        selectTaskFormEmployeeItem($(this));
     });
 
     $('#btnClearTaskFormEmployee').on('click', function () {
+        activeEmpSearchIndex = -1;
         $('#taskFormEmployeeId').val('0');
         $('#taskFormEmployeeSearch').val('').focus();
         $('#taskFormSelectedEmployeeHint').addClass('d-none').text('');
@@ -1029,6 +1078,7 @@ $(function () {
     $(document).on('click', function (e) {
         if (!$(e.target).closest('.task-emp-search-wrap').length) {
             $('#taskFormEmployeeDropdown').addClass('d-none');
+            activeEmpSearchIndex = -1;
         }
     });
 
