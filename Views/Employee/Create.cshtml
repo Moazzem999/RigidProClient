@@ -154,7 +154,7 @@
     <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
             <h1 class="dashboard-title">Create Employee</h1>
-            <p class="dashboard-subtitle">Register a new company personnel record with contact details, salary, and credentials.</p>
+            <p class="dashboard-subtitle">Register a new company personnel record with contact details and credentials.</p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <a asp-controller="Employee" asp-action="List" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm">
@@ -284,21 +284,21 @@
             </div>
         </div>
 
-        <!-- 2. Employment & Salary Section -->
+        <!-- 2. Employment Section -->
         <div class="form-section-card">
             <div class="form-section-header">
                 <div class="form-section-icon">
                     <i class="bi bi-briefcase-fill"></i>
                 </div>
                 <div>
-                    <h2 class="form-section-title">Employment &amp; Payroll</h2>
-                    <p class="form-section-desc">Designation, official joining date, and monthly compensation</p>
+                    <h2 class="form-section-title">Employment</h2>
+                    <p class="form-section-desc">Designation and official joining date</p>
                 </div>
             </div>
             <div class="form-section-body">
                 <div class="row g-3">
                     <!-- Designation -->
-                    <div class="col-md-5">
+                    <div class="col-md-6">
                         <label for="empDesignation" class="emp-form-label">
                             Designation / Job Title <span class="req">*</span>
                         </label>
@@ -315,7 +315,7 @@
                     </div>
 
                     <!-- Joining Date -->
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label for="empJoiningDate" class="emp-form-label">
                             Joining Date <span class="req">*</span>
                         </label>
@@ -327,22 +327,6 @@
                                    class="form-control emp-form-control border-start-0"
                                    id="empJoiningDate"
                                    required />
-                        </div>
-                    </div>
-
-                    <!-- Salary -->
-                    <div class="col-md-3">
-                        <label for="empSalary" class="emp-form-label">
-                            Monthly Salary (BDT)
-                        </label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light text-muted border-end-0 fw-bold">৳</span>
-                            <input type="number"
-                                   class="form-control emp-form-control border-start-0"
-                                   id="empSalary"
-                                   placeholder="0"
-                                   min="0"
-                                   step="500" />
                         </div>
                     </div>
                 </div>

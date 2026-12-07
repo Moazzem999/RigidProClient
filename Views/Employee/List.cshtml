@@ -454,13 +454,9 @@
                                 <span>Employment &amp; Contact</span>
                             </div>
                             <div class="row g-2">
-                                <div class="col-sm-6 emp-label-val">
+                                <div class="col-sm-12 emp-label-val">
                                     <span class="emp-label">Designation</span>
                                     <span class="emp-value text-primary" id="modalDesignation">—</span>
-                                </div>
-                                <div class="col-sm-6 emp-label-val">
-                                    <span class="emp-label">Monthly Salary</span>
-                                    <span class="emp-value text-dark" id="modalSalary">—</span>
                                 </div>
                                 <div class="col-sm-6 emp-label-val">
                                     <span class="emp-label">Mobile Number</span>
@@ -529,7 +525,7 @@
                             <span id="employeeEditModalTitle">Update Employee</span>
                             <span class="dash-id-badge" id="editEmpBadgeId">#0</span>
                         </h5>
-                        <small class="text-muted">Modify employee personal credentials, contact, salary, and documents</small>
+                        <small class="text-muted">Modify employee personal credentials, contact, and documents</small>
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -612,29 +608,20 @@
                 <div class="emp-info-card mb-3">
                     <div class="emp-info-card-header">
                         <i class="bi bi-briefcase-fill"></i>
-                        <span>Employment &amp; Payroll</span>
+                        <span>Employment</span>
                     </div>
                     <div class="row g-3">
-                        <div class="col-md-5">
+                        <div class="col-md-6">
                             <label for="editEmpDesignation" class="form-label small fw-bold text-dark mb-1">
                                 Designation <span class="text-danger">*</span>
                             </label>
                             <input type="text" class="form-control form-control-sm rounded-3" id="editEmpDesignation" placeholder="e.g. Senior Executive" required />
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label for="editEmpJoiningDate" class="form-label small fw-bold text-dark mb-1">
                                 Joining Date <span class="text-danger">*</span>
                             </label>
                             <input type="date" class="form-control form-control-sm rounded-3" id="editEmpJoiningDate" required />
-                        </div>
-                        <div class="col-md-3">
-                            <label for="editEmpSalary" class="form-label small fw-bold text-dark mb-1">
-                                Salary (BDT) <span class="text-danger">*</span>
-                            </label>
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text bg-light text-muted fw-bold">৳</span>
-                                <input type="number" class="form-control form-control-sm rounded-end-3" id="editEmpSalary" min="0" step="100" placeholder="0" required />
-                            </div>
                         </div>
                     </div>
                 </div>

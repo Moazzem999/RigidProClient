@@ -68,7 +68,7 @@ $(function () {
                                     <span id="employeeEditModalTitle">Update Employee</span>
                                     <span class="dash-id-badge" id="editEmpBadgeId">#0</span>
                                 </h5>
-                                <small class="text-muted">Modify employee personal credentials, contact, salary, and documents</small>
+                                <small class="text-muted">Modify employee personal credentials, contact, and documents</small>
                             </div>
                         </div>
                         <div class="d-flex align-items-center gap-2">
@@ -146,33 +146,24 @@ $(function () {
                                 </div>
                             </div>
 
-                            <!-- 2. Employment & Payroll Section -->
+                            <!-- 2. Employment Section -->
                             <div class="emp-info-card mb-3">
                                 <div class="emp-info-card-header">
                                     <i class="bi bi-briefcase-fill"></i>
-                                    <span>Employment &amp; Payroll</span>
+                                    <span>Employment</span>
                                 </div>
                                 <div class="row g-3">
-                                    <div class="col-md-5">
+                                    <div class="col-md-6">
                                         <label for="editEmpDesignation" class="form-label small fw-bold text-dark mb-1">
                                             Designation <span class="text-danger">*</span>
                                         </label>
                                         <input type="text" class="form-control form-control-sm rounded-3" id="editEmpDesignation" placeholder="e.g. Senior Executive" required />
                                     </div>
-                                    <div class="col-md-4">
+                                    <div class="col-md-6">
                                         <label for="editEmpJoiningDate" class="form-label small fw-bold text-dark mb-1">
                                             Joining Date <span class="text-danger">*</span>
                                         </label>
                                         <input type="date" class="form-control form-control-sm rounded-3" id="editEmpJoiningDate" required />
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label for="editEmpSalary" class="form-label small fw-bold text-dark mb-1">
-                                            Salary (BDT) <span class="text-danger">*</span>
-                                        </label>
-                                        <div class="input-group input-group-sm">
-                                            <span class="input-group-text bg-light text-muted fw-bold">৳</span>
-                                            <input type="number" class="form-control form-control-sm rounded-end-3" id="editEmpSalary" min="0" step="100" placeholder="0" required />
-                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -848,10 +839,9 @@ $(function () {
         $('#modalMobile').html(emp.mobile ? `<a href="tel:${escapeHtml(emp.mobile)}" class="text-decoration-none">${escapeHtml(emp.mobile)}</a>` : '—');
         $('#modalEmail').html(emp.email ? `<a href="mailto:${escapeHtml(emp.email)}" class="text-decoration-none">${escapeHtml(emp.email)}</a>` : '—');
 
-        // Employment & Salary
+        // Employment
         $('#modalDesignation').text(emp.designation || '—');
         $('#modalJoiningDate').text(formatDate(emp.joiningDate));
-        $('#modalSalary').text(formatCurrency(emp.salary));
 
         // Addresses
         $('#modalPresentAddress').text(emp.presentAddress || '—');
@@ -1164,7 +1154,6 @@ $(function () {
         $('#editEmpAcademicQualification').val(emp.academicQualification || emp.AcademicQualification || '');
         $('#editEmpDesignation').val(emp.designation || emp.Designation || '');
         $('#editEmpJoiningDate').val(toDateInputValue(emp.joiningDate || emp.JoiningDate));
-        $('#editEmpSalary').val(emp.salary ?? emp.Salary ?? 0);
         $('#editEmpMobile').val(emp.mobile || emp.Mobile || '');
         $('#editEmpEmail').val(emp.email || emp.Email || '');
         $('#editEmpPresentAddress').val(emp.presentAddress || emp.PresentAddress || '');
@@ -1239,7 +1228,6 @@ $(function () {
         const academicQualification = ($('#editEmpAcademicQualification').val() || '').trim();
         const designation = ($('#editEmpDesignation').val() || '').trim();
         const joiningDate = $('#editEmpJoiningDate').val();
-        const salary = $('#editEmpSalary').val() || '0';
         const mobile = ($('#editEmpMobile').val() || '').trim();
         const email = ($('#editEmpEmail').val() || '').trim();
         const presentAddress = ($('#editEmpPresentAddress').val() || '').trim();
@@ -1277,7 +1265,6 @@ $(function () {
         formData.append('AcademicQualification', academicQualification);
         formData.append('Designation', designation);
         formData.append('JoiningDate', joiningDateIso);
-        formData.append('Salary', String(salary));
         formData.append('Mobile', mobile);
         formData.append('Email', email);
         formData.append('PresentAddress', presentAddress);

@@ -63,7 +63,6 @@ $(function () {
     const $academicQualification = $('#empAcademicQualification');
     const $designation = $('#empDesignation');
     const $joiningDate = $('#empJoiningDate');
-    const $salary = $('#empSalary');
     const $mobile = $('#empMobile');
     const $email = $('#empEmail');
     const $presentAddress = $('#empPresentAddress');
@@ -322,7 +321,6 @@ $(function () {
         const designationVal = $designation.val().trim();
         const mobileVal = $mobile.val().trim();
         const emailVal = $email.val().trim();
-        const salaryVal = parseFloat($salary.val()) || 0;
         const joiningDateVal = $joiningDate.val();
         const dateOfBirthVal = $dateOfBirth.val();
         const maritalStatusVal = parseInt($maritalStatus.val(), 10);
@@ -414,7 +412,6 @@ $(function () {
         formData.append('AcademicQualification', academicQualVal);
         formData.append('Designation', designationVal);
         formData.append('JoiningDate', joiningDateIso);
-        formData.append('Salary', String(salaryVal));
         formData.append('Mobile', mobileVal);
         formData.append('Email', emailVal);
         formData.append('PresentAddress', presentAddrVal);
