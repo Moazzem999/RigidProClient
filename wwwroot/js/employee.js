@@ -651,6 +651,7 @@ $(function () {
 
         const rowsHtml = items.map((emp, index) => {
             const id = emp.id ?? (index + 1);
+            const employeeCode = escapeHtml(emp.employeeCode || emp.EmployeeCode || '—');
             const name = escapeHtml(emp.name || 'Unnamed Employee');
             const initial = (emp.name || 'E').trim().charAt(0).toUpperCase();
             const fatherName = emp.fatherName ? `Father: ${escapeHtml(emp.fatherName)}` : '';
@@ -659,6 +660,7 @@ $(function () {
             const mobile = escapeHtml(emp.mobile || '—');
             const email = escapeHtml(emp.email || '—');
             const joiningDate = formatDate(emp.joiningDate);
+            const isUser = Boolean(emp.isUser ?? emp.IsUser ?? false);
             const isActive = emp.status === 1 || emp.status === undefined;
             const fullPhotoUrl = getFullImageUrl(emp.imagePath);
 
@@ -674,6 +676,9 @@ $(function () {
                 <tr data-employee-id="${id}" class="employee-row">
                     <td>
                         <span class="dash-id-badge">#${id}</span>
+                    </td>
+                    <td>
+                        <span class="fw-semibold text-dark">${employeeCode}</span>
                     </td>
                     <td>
                         <div class="d-flex align-items-center gap-3">
@@ -700,6 +705,11 @@ $(function () {
                     </td>
                     <td>
                         <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i>${joiningDate}</span>
+                    </td>
+                    <td>
+                        ${isUser
+                            ? '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">Yes</span>'
+                            : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1">No</span>'}
                     </td>
                     <td class="text-end">
                         <div class="employee-actions-group">
