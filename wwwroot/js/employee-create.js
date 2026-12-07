@@ -61,8 +61,10 @@ $(function () {
     const $maritalStatus = $('#empMaritalStatus');
     const $religion = $('#empReligion');
     const $academicQualification = $('#empAcademicQualification');
+    const $employeeCode = $('#empEmployeeCode');
     const $designation = $('#empDesignation');
     const $joiningDate = $('#empJoiningDate');
+    const $isUser = $('#empIsUser');
     const $mobile = $('#empMobile');
     const $email = $('#empEmail');
     const $presentAddress = $('#empPresentAddress');
@@ -318,7 +320,9 @@ $(function () {
         const nameVal = $name.val().trim();
         const fatherNameVal = $fatherName.val().trim();
         const nidNoVal = $nidNo.val().trim();
+        const employeeCodeVal = $employeeCode.val().trim();
         const designationVal = $designation.val().trim();
+        const isUserVal = $isUser.is(':checked');
         const mobileVal = $mobile.val().trim();
         const emailVal = $email.val().trim();
         const joiningDateVal = $joiningDate.val();
@@ -356,6 +360,12 @@ $(function () {
         if (!religionVal) {
             showAlert('danger', 'Validation Error', 'Please select a Religion.');
             $religion.focus();
+            return;
+        }
+
+        if (!employeeCodeVal) {
+            showAlert('danger', 'Validation Error', 'Employee Code is required.');
+            $employeeCode.focus();
             return;
         }
 
@@ -410,8 +420,10 @@ $(function () {
         formData.append('MaritalStatus', String(maritalStatusVal));
         formData.append('Religion', String(religionVal));
         formData.append('AcademicQualification', academicQualVal);
+        formData.append('EmployeeCode', employeeCodeVal);
         formData.append('Designation', designationVal);
         formData.append('JoiningDate', joiningDateIso);
+        formData.append('IsUser', isUserVal ? 'true' : 'false');
         formData.append('Mobile', mobileVal);
         formData.append('Email', emailVal);
         formData.append('PresentAddress', presentAddrVal);
@@ -507,6 +519,7 @@ $(function () {
         $btnRemoveNidImage.trigger('click');
         hideAlert();
         $sameAsPresentCheck.prop('checked', false);
+        $isUser.prop('checked', false);
         $permanentAddress.prop('readonly', false).removeClass('bg-light');
     });
 

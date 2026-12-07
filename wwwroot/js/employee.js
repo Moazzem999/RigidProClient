@@ -153,17 +153,32 @@ $(function () {
                                     <span>Employment</span>
                                 </div>
                                 <div class="row g-3">
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
+                                        <label for="editEmpEmployeeCode" class="form-label small fw-bold text-dark mb-1">
+                                            Employee Code <span class="text-danger">*</span>
+                                        </label>
+                                        <input type="text" class="form-control form-control-sm rounded-3" id="editEmpEmployeeCode" placeholder="e.g. EMP-001" required />
+                                    </div>
+                                    <div class="col-md-4">
                                         <label for="editEmpDesignation" class="form-label small fw-bold text-dark mb-1">
                                             Designation <span class="text-danger">*</span>
                                         </label>
                                         <input type="text" class="form-control form-control-sm rounded-3" id="editEmpDesignation" placeholder="e.g. Senior Executive" required />
                                     </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
                                         <label for="editEmpJoiningDate" class="form-label small fw-bold text-dark mb-1">
                                             Joining Date <span class="text-danger">*</span>
                                         </label>
                                         <input type="date" class="form-control form-control-sm rounded-3" id="editEmpJoiningDate" required />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch mt-1">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="editEmpIsUser" />
+                                            <label class="form-check-label small fw-bold text-dark" for="editEmpIsUser">
+                                                Is User
+                                            </label>
+                                            <small class="text-muted d-block">Enable if this employee should also have a system user account.</small>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1148,8 +1163,10 @@ $(function () {
         $('#editEmpNidNo').val(emp.nidNo || emp.NidNo || '');
         $('#editEmpDateOfBirth').val(toDateInputValue(emp.dateOfBirth || emp.DateOfBirth));
         $('#editEmpAcademicQualification').val(emp.academicQualification || emp.AcademicQualification || '');
+        $('#editEmpEmployeeCode').val(emp.employeeCode || emp.EmployeeCode || '');
         $('#editEmpDesignation').val(emp.designation || emp.Designation || '');
         $('#editEmpJoiningDate').val(toDateInputValue(emp.joiningDate || emp.JoiningDate));
+        $('#editEmpIsUser').prop('checked', Boolean(emp.isUser ?? emp.IsUser ?? false));
         $('#editEmpMobile').val(emp.mobile || emp.Mobile || '');
         $('#editEmpEmail').val(emp.email || emp.Email || '');
         $('#editEmpPresentAddress').val(emp.presentAddress || emp.PresentAddress || '');
@@ -1222,15 +1239,17 @@ $(function () {
         const maritalStatus = $('#editEmpMaritalStatus').val() || '1';
         const religion = $('#editEmpReligion').val() || '1';
         const academicQualification = ($('#editEmpAcademicQualification').val() || '').trim();
+        const employeeCode = ($('#editEmpEmployeeCode').val() || '').trim();
         const designation = ($('#editEmpDesignation').val() || '').trim();
         const joiningDate = $('#editEmpJoiningDate').val();
+        const isUser = $('#editEmpIsUser').is(':checked');
         const mobile = ($('#editEmpMobile').val() || '').trim();
         const email = ($('#editEmpEmail').val() || '').trim();
         const presentAddress = ($('#editEmpPresentAddress').val() || '').trim();
         const permanentAddress = ($('#editEmpPermanentAddress').val() || '').trim();
 
         // Validation
-        if (!name || !fatherName || !nidNo || !designation || !joiningDate || !mobile || !email) {
+        if (!name || !fatherName || !nidNo || !employeeCode || !designation || !joiningDate || !mobile || !email) {
             $('#editEmpModalAlert').removeClass('d-none').html('Please fill in all required fields (marked with *).');
             $('#editEmployeeModalBody').animate({ scrollTop: 0 }, 200);
             return;
@@ -1259,8 +1278,10 @@ $(function () {
         formData.append('MaritalStatus', String(maritalStatus));
         formData.append('Religion', String(religion));
         formData.append('AcademicQualification', academicQualification);
+        formData.append('EmployeeCode', employeeCode);
         formData.append('Designation', designation);
         formData.append('JoiningDate', joiningDateIso);
+        formData.append('IsUser', isUser ? 'true' : 'false');
         formData.append('Mobile', mobile);
         formData.append('Email', email);
         formData.append('PresentAddress', presentAddress);

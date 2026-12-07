@@ -297,8 +297,25 @@
             </div>
             <div class="form-section-body">
                 <div class="row g-3">
+                    <!-- Employee Code -->
+                    <div class="col-md-4">
+                        <label for="empEmployeeCode" class="emp-form-label">
+                            Employee Code <span class="req">*</span>
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-muted border-end-0">
+                                <i class="bi bi-upc-scan"></i>
+                            </span>
+                            <input type="text"
+                                   class="form-control emp-form-control border-start-0"
+                                   id="empEmployeeCode"
+                                   placeholder="e.g. EMP-001"
+                                   required />
+                        </div>
+                    </div>
+
                     <!-- Designation -->
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="empDesignation" class="emp-form-label">
                             Designation / Job Title <span class="req">*</span>
                         </label>
@@ -315,7 +332,7 @@
                     </div>
 
                     <!-- Joining Date -->
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="empJoiningDate" class="emp-form-label">
                             Joining Date <span class="req">*</span>
                         </label>
@@ -327,6 +344,17 @@
                                    class="form-control emp-form-control border-start-0"
                                    id="empJoiningDate"
                                    required />
+                        </div>
+                    </div>
+
+                    <!-- Is User -->
+                    <div class="col-12">
+                        <div class="form-check form-switch mt-1">
+                            <input class="form-check-input" type="checkbox" role="switch" id="empIsUser" />
+                            <label class="form-check-label fw-semibold text-dark" for="empIsUser">
+                                Is User
+                            </label>
+                            <small class="text-muted d-block">Enable if this employee should also have a system user account.</small>
                         </div>
                     </div>
                 </div>
