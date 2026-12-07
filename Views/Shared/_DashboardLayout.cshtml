@@ -1,3 +1,9 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var sidebarApiBaseUrl = (ViewBag.ApiBaseUrl as string) ?? Configuration["ApiBaseUrl"] ?? "https://localhost:7148";
+    var layoutToken = Context.Request.Cookies["rigidpro_token"] ?? Context.Request.Cookies["token"] ?? "";
+    var isSuperAdminLayout = RigidProClient.Filters.MenuPermissionFilter.IsSuperAdmin(Context.Request, layoutToken);
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,9 +46,19 @@
         <!-- Sidebar Top Header with Brand and Mobile Close Button -->
         <div class="sidebar-header d-flex justify-content-between align-items-center mb-2 px-1">
             <a asp-controller="Dashboard" asp-action="Index" class="sidebar-brand text-decoration-none p-0 m-0">
-                <h4 class="brand-title m-0">
-                    <span class="text-primary-blue">RigidPro</span> <span class="text-white-heading">Soft</span>
-                </h4>
+                @if (isSuperAdminLayout)
+                {
+                    <h4 class="brand-title m-0">
+                        <span class="text-primary-blue">RigidPro</span> <span class="text-white-heading">Soft</span>
+                    </h4>
+                }
+                else
+                {
+                    <div class="d-flex align-items-center gap-2" id="sidebarCompanyBrand" data-api-base-url="@sidebarApiBaseUrl">
+                        <img id="sidebarCompanyLogoImg" class="sidebar-company-logo d-none" alt="Company Logo" />
+                        <span id="sidebarCompanyNameFallback" class="sidebar-company-name d-none"></span>
+                    </div>
+                }
             </a>
             <button type="button" class="btn-close btn-close-white d-lg-none p-2" id="sidebarCloseBtn" aria-label="Close menu"></button>
         </div>
@@ -259,6 +275,18 @@
             }
             }
         </ul>
+
+        @if (!isSuperAdminLayout)
+        {
+            <div class="sidebar-footer">
+                <div class="sidebar-footer-brand">
+                    <span class="sidebar-footer-label">Powered by</span>
+                    <h6 class="brand-title m-0" style="font-size: 0.98rem;">
+                        <span class="text-primary-blue">RigidPro</span> <span class="text-white-heading">Soft</span>
+                    </h6>
+                </div>
+            </div>
+        }
     </aside>
 
     <!-- Mobile Sidebar Dark Backdrop Overlay -->
@@ -412,10 +440,112 @@
             }
         }
 
+        function getSidebarCompanyId() {
+            const storedId = localStorage.getItem('companyId');
+            if (storedId && /^\d+$/.test(storedId)) return parseInt(storedId, 10);
+            try {
+                const userRaw = localStorage.getItem('user');
+                if (userRaw) {
+                    const user = JSON.parse(userRaw);
+                    const id = user.companyId ?? user.CompanyId;
+                    if (id != null && /^\d+$/.test(String(id))) return parseInt(id, 10);
+                }
+            } catch (e) {}
+            const token = localStorage.getItem('token') || '';
+            if (token && token.includes('.')) {
+                try {
+                    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                    const id = payload.CompanyId ?? payload.companyId ?? payload.companyid;
+                    if (id != null && /^\d+$/.test(String(id))) return parseInt(id, 10);
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        function applySidebarCompanyBrand(logoUrl, companyName) {
+            const imgEl = document.getElementById('sidebarCompanyLogoImg');
+            const nameEl = document.getElementById('sidebarCompanyNameFallback');
+            if (!imgEl || !nameEl) return;
+
+            if (companyName) {
+                nameEl.textContent = companyName;
+            }
+
+            if (logoUrl) {
+                imgEl.onerror = function () {
+                    imgEl.classList.add('d-none');
+                    if (nameEl.textContent) {
+                        nameEl.classList.remove('d-none');
+                    }
+                };
+                imgEl.onload = function () {
+                    imgEl.classList.remove('d-none');
+                    nameEl.classList.add('d-none');
+                };
+                imgEl.src = logoUrl;
+                imgEl.alt = companyName || 'Company Logo';
+            } else {
+                imgEl.classList.add('d-none');
+                if (companyName) {
+                    nameEl.classList.remove('d-none');
+                }
+            }
+        }
+
+        function loadSidebarCompanyBrand() {
+            const brandContainer = document.getElementById('sidebarCompanyBrand');
+            if (!brandContainer) return;
+
+            let apiBaseUrl = (brandContainer.getAttribute('data-api-base-url') || 'https://localhost:7148').replace(/\/+$/, '');
+            if (window.location.protocol === 'https:' && apiBaseUrl.startsWith('http://localhost:')) {
+                apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
+            }
+
+            const cachedLogoUrl = localStorage.getItem('companyLogoUrl') || '';
+            const cachedName = localStorage.getItem('companyName') || '';
+            if (cachedLogoUrl || cachedName) {
+                applySidebarCompanyBrand(cachedLogoUrl, cachedName);
+            }
+
+            const companyId = getSidebarCompanyId();
+            const token = localStorage.getItem('token') || '';
+            if (!companyId || !token || typeof $ === 'undefined') return;
+
+            $.ajax({
+                url: `${apiBaseUrl}/api/Company/GetById/${companyId}`,
+                type: 'GET',
+                dataType: 'json',
+                headers: {
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                cache: false,
+                timeout: 10000
+            }).done(function (res) {
+                if (res && res.succeeded !== false && res.data) {
+                    const company = res.data;
+                    const name = company.name || company.Name || cachedName || '';
+                    const logoPath = company.logoPath || company.LogoPath || '';
+                    let fullLogoUrl = '';
+                    if (logoPath) {
+                        fullLogoUrl = (logoPath.startsWith('http://') || logoPath.startsWith('https://'))
+                            ? logoPath
+                            : `${apiBaseUrl}${logoPath.startsWith('/') ? logoPath : '/' + logoPath}`;
+                    }
+                    try {
+                        if (name) localStorage.setItem('companyName', name);
+                        localStorage.setItem('companyLogoUrl', fullLogoUrl);
+                    } catch (e) {}
+                    applySidebarCompanyBrand(fullLogoUrl, name);
+                }
+            });
+        }
+
         // Run immediately and on DOMContentLoaded
         populateUserProfile();
         document.addEventListener('DOMContentLoaded', function () {
             populateUserProfile();
+            loadSidebarCompanyBrand();
 
             // Mobile Sidebar Interactions
             const sidebar = document.getElementById('dashboardSidebar');
@@ -469,6 +599,7 @@
                 localStorage.removeItem('employeeId');
                 localStorage.removeItem('companyId');
                 localStorage.removeItem('companyName');
+                localStorage.removeItem('companyLogoUrl');
                 localStorage.removeItem('rigidpro_role_permissions');
                 document.cookie = "token=; path=/; max-age=0";
                 document.cookie = "rigidpro_token=; path=/; max-age=0";

@@ -114,6 +114,47 @@ body.dashboard-body.sidebar-open {
     color: #ffffff;
 }
 
+.sidebar-company-logo {
+    max-height: 40px;
+    max-width: 175px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 6px;
+    display: block;
+}
+
+.sidebar-company-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 175px;
+    display: block;
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    padding: 0.85rem 0.35rem 0.25rem 0.35rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-footer-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.sidebar-footer-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
 .sidebar-menu {
     list-style: none;
     padding: 0;
