@@ -18,6 +18,7 @@ $(function () {
     }
 
     const GET_TASKS_URL = `${apiBaseUrl}/api/EmployeeTask/GetAll`;
+    const TASK_BASE_URL = `${apiBaseUrl}/api/EmployeeTask`;
     const GET_TASK_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllTaskStatus`;
 
     // Table & State containers
@@ -38,6 +39,7 @@ $(function () {
     const $taskStatusFilter = $('#taskStatusFilter');
     const $pageSizeSelect = $('#taskPageSizeSelect');
     const $refreshBtn = $('#btnRefreshTasks');
+    const $btnOpenCreate = $('#btnOpenCreateTask');
     const $btnRetry = $('#btnRetryTasks');
 
     // Modal elements
@@ -45,6 +47,18 @@ $(function () {
     let detailModalInstance = null;
     if ($detailModalEl.length && typeof bootstrap !== 'undefined') {
         detailModalInstance = new bootstrap.Modal($detailModalEl[0]);
+    }
+
+    const $formModalEl = $('#taskFormModal');
+    let formModalInstance = null;
+    if ($formModalEl.length && typeof bootstrap !== 'undefined') {
+        formModalInstance = new bootstrap.Modal($formModalEl[0]);
+    }
+
+    const $deleteModalEl = $('#taskDeleteModal');
+    let deleteModalInstance = null;
+    if ($deleteModalEl.length && typeof bootstrap !== 'undefined') {
+        deleteModalInstance = new bootstrap.Modal($deleteModalEl[0]);
     }
 
     // Toast elements
@@ -64,12 +78,44 @@ $(function () {
     let currentTasksList = [];
     let isFetching = false;
     let searchDebounceTimer = null;
+    let pendingDeleteTaskId = null;
+    let taskPermissions = {
+        isInsert: false,
+        isModify: false,
+        isDelete: false
+    };
     let taskStatusMap = {
         1: 'Pending Approval',
         2: 'Approved',
         3: 'Rejected',
         4: 'Completed'
     };
+
+    function applyActionPermissions() {
+        if (window.RigidProPermissions) {
+            window.RigidProPermissions.toggleButtonVisibility('#btnOpenCreateTask', taskPermissions.isInsert);
+        }
+    }
+
+    function resolveTaskPermissions() {
+        if (!window.RigidProPermissions) return;
+        window.RigidProPermissions.resolvePagePermissions({
+            controller: 'Employee',
+            action: 'Tasks',
+            apiBaseUrl: apiBaseUrl,
+            onChange: function (perms) {
+                taskPermissions = {
+                    isInsert: Boolean(perms && perms.isInsert),
+                    isModify: Boolean(perms && perms.isModify),
+                    isDelete: Boolean(perms && perms.isDelete)
+                };
+                applyActionPermissions();
+                if (currentTasksList.length > 0) {
+                    renderTaskTable(currentTasksList);
+                }
+            }
+        });
+    }
 
     // 3. Helper Functions
     function escapeHtml(text) {
@@ -178,18 +224,24 @@ $(function () {
             if (!items.length) return;
 
             const updatedMap = {};
-            const optionsHtml = ['<option value="">All Statuses</option>'];
+            const filterOptionsHtml = ['<option value="">All Statuses</option>'];
+            const formOptionsHtml = [];
 
             items.forEach(function (item) {
                 if (item && item.id != null) {
                     const name = String(item.name || '').trim();
                     updatedMap[item.id] = name || `Status #${item.id}`;
-                    optionsHtml.push(`<option value="${item.id}">${escapeHtml(updatedMap[item.id])}</option>`);
+                    const escapedName = escapeHtml(updatedMap[item.id]);
+                    filterOptionsHtml.push(`<option value="${item.id}">${escapedName}</option>`);
+                    formOptionsHtml.push(`<option value="${item.id}">${escapedName}</option>`);
                 }
             });
 
             taskStatusMap = updatedMap;
-            $taskStatusFilter.html(optionsHtml.join(''));
+            $taskStatusFilter.html(filterOptionsHtml.join(''));
+            if (formOptionsHtml.length) {
+                $('#taskFormStatus').html(formOptionsHtml.join(''));
+            }
         });
     }
 
@@ -419,6 +471,16 @@ $(function () {
                             <button type="button" class="dash-action-btn btn-view btn-view-task" data-task-id="${id}" title="Preview Task">
                                 <i class="bi bi-eye"></i>
                             </button>
+                            ${taskPermissions.isModify ? `
+                            <button type="button" class="dash-action-btn btn-edit btn-edit-task" data-task-id="${id}" title="Edit Task">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            ` : ''}
+                            ${taskPermissions.isDelete ? `
+                            <button type="button" class="dash-action-btn btn-delete btn-delete-task" data-task-id="${id}" title="Delete Task">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                            ` : ''}
                         </div>
                     </td>
                 </tr>
@@ -536,6 +598,214 @@ $(function () {
         }
     }
 
+    // 8b. Create / Edit / Delete Task Handlers
+    function toDateTimeLocalValue(dateStr) {
+        if (!dateStr) return '';
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return '';
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function openCreateTaskModal() {
+        $('#taskFormAlert').addClass('d-none').text('');
+        $('#taskFormId').val('0');
+        $('#taskFormModalTitle').text('Create Task');
+        $('#taskFormBadgeId').addClass('d-none').text('#0');
+        $('#taskFormModalSub').text('Schedule and assign a new employee task');
+        $('#btnSubmitTaskFormText').text('Save Task');
+
+        $('#taskFormTitle').val('');
+        $('#taskFormDescription').val('');
+        $('#taskFormScheduledOn').val(toDateTimeLocalValue(new Date().toISOString()));
+        $('#taskFormStatus').val('1');
+
+        if (formModalInstance) {
+            formModalInstance.show();
+        } else {
+            $formModalEl.modal('show');
+        }
+    }
+
+    function openEditTaskModal(taskId) {
+        const task = currentTasksList.find(t => String(t.id) === String(taskId));
+        if (!task) {
+            showToast('Task record not found in loaded dataset.', 'bi bi-exclamation-circle text-warning');
+            return;
+        }
+
+        $('#taskFormAlert').addClass('d-none').text('');
+        $('#taskFormId').val(String(task.id));
+        $('#taskFormModalTitle').text('Update Task');
+        $('#taskFormBadgeId').removeClass('d-none').text(`#${task.id}`);
+        $('#taskFormModalSub').text(task.employeeName ? `Assigned to ${task.employeeName}` : 'Modify task schedule and status');
+        $('#btnSubmitTaskFormText').text('Update Task');
+
+        $('#taskFormTitle').val(task.title || '');
+        $('#taskFormDescription').val(task.description || '');
+        $('#taskFormScheduledOn').val(toDateTimeLocalValue(task.scheduledOn));
+        $('#taskFormStatus').val(String(task.taskStatus ?? 1));
+
+        if (formModalInstance) {
+            formModalInstance.show();
+        } else {
+            $formModalEl.modal('show');
+        }
+    }
+
+    function openDeleteTaskModal(taskId) {
+        const task = currentTasksList.find(t => String(t.id) === String(taskId));
+        if (!task) {
+            showToast('Task record not found in loaded dataset.', 'bi bi-exclamation-circle text-warning');
+            return;
+        }
+
+        pendingDeleteTaskId = task.id;
+        $('#deleteTaskTargetId').text(`#${task.id}`);
+        $('#deleteTaskTargetTitle').text(task.title || 'Untitled Task');
+        $('#deleteTaskTargetSchedule').text(`Scheduled: ${formatDateTime(task.scheduledOn)}`);
+
+        if (deleteModalInstance) {
+            deleteModalInstance.show();
+        } else {
+            $deleteModalEl.modal('show');
+        }
+    }
+
+    function submitTaskForm() {
+        const id = parseInt($('#taskFormId').val(), 10) || 0;
+        const isUpdate = id > 0;
+        const title = ($('#taskFormTitle').val() || '').trim();
+        const description = ($('#taskFormDescription').val() || '').trim();
+        const scheduledOnVal = $('#taskFormScheduledOn').val();
+        const taskStatus = parseInt($('#taskFormStatus').val(), 10) || 1;
+
+        const $alert = $('#taskFormAlert');
+        $alert.addClass('d-none').text('');
+
+        if (!title) {
+            $alert.removeClass('d-none').text('Title is required.');
+            $('#taskFormTitle').focus();
+            return;
+        }
+        if (!scheduledOnVal) {
+            $alert.removeClass('d-none').text('Scheduled date & time is required.');
+            $('#taskFormScheduledOn').focus();
+            return;
+        }
+
+        const scheduledDate = new Date(scheduledOnVal);
+        if (isNaN(scheduledDate.getTime())) {
+            $alert.removeClass('d-none').text('Please enter a valid Scheduled On date & time.');
+            $('#taskFormScheduledOn').focus();
+            return;
+        }
+
+        const payload = {
+            id: id,
+            title: title,
+            description: description,
+            scheduledOn: scheduledDate.toISOString(),
+            taskStatus: taskStatus
+        };
+
+        const token = getAuthToken();
+        const headers = {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+        };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const $btn = $('#btnSubmitTaskForm');
+        const $btnText = $('#btnSubmitTaskFormText');
+        $btn.prop('disabled', true);
+        $btnText.text(isUpdate ? 'Updating...' : 'Saving...');
+
+        $.ajax({
+            url: TASK_BASE_URL,
+            type: isUpdate ? 'PUT' : 'POST',
+            data: JSON.stringify(payload),
+            contentType: 'application/json',
+            dataType: 'json',
+            headers: headers,
+            timeout: 15000
+        }).done(function (res) {
+            if (res && res.succeeded === false) {
+                $alert.removeClass('d-none').text(res.message || 'Unable to save task.');
+                return;
+            }
+            if (formModalInstance) {
+                formModalInstance.hide();
+            } else {
+                $formModalEl.modal('hide');
+            }
+            showToast(isUpdate ? 'Task updated successfully!' : 'Task created successfully!', 'bi bi-check-circle-fill text-success');
+            fetchTasks(isUpdate ? currentPageNumber : 1);
+        }).fail(function (xhr) {
+            if (xhr.status === 401) {
+                window.location.href = '/Account/Login';
+                return;
+            }
+            let msg = `Failed to ${isUpdate ? 'update' : 'create'} task.`;
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                msg = xhr.responseJSON.message;
+            } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                msg = Object.values(xhr.responseJSON.errors).flat().join(' ');
+            }
+            $alert.removeClass('d-none').text(msg);
+        }).always(function () {
+            $btn.prop('disabled', false);
+            $btnText.text(isUpdate ? 'Update Task' : 'Save Task');
+        });
+    }
+
+    function executeDeleteTask(taskId) {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const $btn = $('#btnConfirmDeleteTask');
+        const $btnText = $('#btnConfirmDeleteTaskText');
+        $btn.prop('disabled', true);
+        $btnText.text('Deleting...');
+
+        $.ajax({
+            url: `${TASK_BASE_URL}/${taskId}`,
+            type: 'DELETE',
+            dataType: 'json',
+            headers: headers,
+            timeout: 15000
+        }).done(function (res) {
+            if (res && res.succeeded === false) {
+                showToast(res.message || 'Failed to delete task.', 'bi bi-exclamation-triangle-fill text-danger');
+                return;
+            }
+            if (deleteModalInstance) {
+                deleteModalInstance.hide();
+            } else {
+                $deleteModalEl.modal('hide');
+            }
+            showToast('Task deleted successfully!', 'bi bi-check-circle-fill text-success');
+            const targetPage = (currentTasksList.length === 1 && currentPageNumber > 1) ? currentPageNumber - 1 : currentPageNumber;
+            fetchTasks(targetPage);
+        }).fail(function (xhr) {
+            if (xhr.status === 401) {
+                window.location.href = '/Account/Login';
+                return;
+            }
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Failed to delete task.';
+            showToast(msg, 'bi bi-exclamation-triangle-fill text-danger');
+        }).always(function () {
+            pendingDeleteTaskId = null;
+            $btn.prop('disabled', false);
+            $btnText.text('Delete Task');
+        });
+    }
+
     // 9. Event Listeners
     $searchInput.on('input', function () {
         if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
@@ -566,12 +836,44 @@ $(function () {
         fetchTasks(currentPageNumber);
     });
 
+    $btnOpenCreate.on('click', function () {
+        openCreateTaskModal();
+    });
+
+    $('#taskForm').on('submit', function (e) {
+        e.preventDefault();
+        submitTaskForm();
+    });
+
     $tableBody.on('click', '.btn-view-task', function (e) {
         e.preventDefault();
         const taskId = $(this).data('task-id');
         if (taskId != null) {
             openTaskDetails(taskId);
         }
+    });
+
+    $tableBody.on('click', '.btn-edit-task', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const taskId = $(this).data('task-id');
+        if (taskId != null) {
+            openEditTaskModal(taskId);
+        }
+    });
+
+    $tableBody.on('click', '.btn-delete-task', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const taskId = $(this).data('task-id');
+        if (taskId != null) {
+            openDeleteTaskModal(taskId);
+        }
+    });
+
+    $('#btnConfirmDeleteTask').on('click', function () {
+        if (!pendingDeleteTaskId) return;
+        executeDeleteTask(pendingDeleteTaskId);
     });
 
     $paginationUl.off('click').on('click', '.page-item:not(.disabled)', function (e) {
@@ -602,6 +904,7 @@ $(function () {
     });
 
     // 10. Initial API Call
+    resolveTaskPermissions();
     loadTaskStatuses();
     fetchTasks(1);
 });
