@@ -35,6 +35,8 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="auth-layout-body">
+@if (ViewData["HideThemeToggle"] as bool? != true)
+{
     <!-- Top Minimal Controls (Theme toggle) -->
     <header class="auth-top-controls justify-content-end">
         <!-- Dark / Light Mode Switcher -->
@@ -43,6 +45,7 @@
             <i class="bi bi-sun-fill theme-icon-light"></i>
         </button>
     </header>
+}
 
     <!-- Centered Auth Content Canvas -->
     <main class="auth-center-content">
