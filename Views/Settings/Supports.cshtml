@@ -1,0 +1,514 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Supports - Settings";
+    var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+}
+
+<style>
+    .supports-filter-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1.15rem 1.5rem;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+        margin-bottom: 1.5rem;
+    }
+
+    .supports-search-box {
+        position: relative;
+        flex: 1 1 260px;
+    }
+
+    .supports-search-box .search-icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.95rem;
+        pointer-events: none;
+    }
+
+    .supports-search-box input {
+        padding-left: 2.5rem;
+        padding-right: 2rem;
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        font-size: 0.92rem;
+        color: #0f172a;
+        background-color: #ffffff;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .supports-search-box input:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+        outline: none;
+    }
+
+    .supports-search-clear {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        padding: 0;
+        display: none;
+    }
+
+    .supports-search-clear:hover {
+        color: #ef4444;
+    }
+
+    .supports-filter-select {
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        font-size: 0.9rem;
+        color: #0f172a;
+        min-width: 170px;
+    }
+
+    .supports-filter-select:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    .btn-search-action {
+        height: 42px;
+        padding: 0 1.25rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .btn-reset-action {
+        height: 42px;
+        padding: 0 1.15rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        transition: all 0.15s ease;
+    }
+
+    .btn-reset-action:hover {
+        background-color: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+
+    .supports-table-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.02);
+        overflow: hidden;
+    }
+
+    .supports-custom-table {
+        width: 100%;
+        margin-bottom: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .supports-custom-table thead th {
+        background-color: #ffffff;
+        color: #64748b;
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.95rem 1.25rem;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    .supports-custom-table tbody tr {
+        transition: background-color 0.15s ease;
+    }
+
+    .supports-custom-table tbody tr:hover {
+        background-color: #f8fafc;
+    }
+
+    .supports-custom-table tbody td {
+        padding: 0.95rem 1.25rem;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        color: #1e293b;
+        font-size: 0.9rem;
+    }
+
+    .supports-custom-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .support-id-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.28rem 0.65rem;
+        border-radius: 8px;
+        background-color: #eff6ff;
+        color: #2563eb;
+        font-weight: 700;
+        font-size: 0.8rem;
+    }
+
+    .support-subject-title {
+        font-weight: 700;
+        color: #0f172a;
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .support-subject-desc {
+        font-size: 0.8rem;
+        color: #64748b;
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .support-thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        object-fit: cover;
+        border: 1px solid #e2e8f0;
+        cursor: pointer;
+    }
+
+    .ticket-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.7rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .ticket-status-open {
+        background-color: #fef3c7;
+        color: #b45309;
+    }
+
+    .ticket-status-progress {
+        background-color: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .ticket-status-resolved {
+        background-color: #dcfce7;
+        color: #15803d;
+    }
+
+    .ticket-status-closed {
+        background-color: #f1f5f9;
+        color: #475569;
+    }
+
+    /* Standard Row Action Column */
+    .employee-actions-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.4rem;
+    }
+
+    .btn-action-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        background-color: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        padding: 0;
+    }
+
+    .btn-action-icon.btn-action-view {
+        border: 1.5px solid #93c5fd;
+        color: #2563eb;
+    }
+
+    .btn-action-icon.btn-action-view:hover {
+        background-color: #eff6ff;
+        border-color: #60a5fa;
+        color: #1d4ed8;
+        transform: translateY(-1px);
+    }
+
+    .table-state-container {
+        padding: 4rem 1.5rem;
+        text-align: center;
+    }
+
+    .table-state-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background-color: #f1f5f9;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .supports-pagination-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.5rem;
+        border-top: 1px solid #e2e8f0;
+        background-color: #ffffff;
+    }
+
+    .supports-pagination-bar .pagination {
+        margin-bottom: 0;
+        gap: 0.25rem;
+    }
+
+    .supports-pagination-bar .page-link {
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 0.42rem 0.78rem;
+    }
+
+    .supports-pagination-bar .page-item.active .page-link {
+        background-color: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+
+    .support-detail-image {
+        max-height: 280px;
+        max-width: 100%;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        object-fit: contain;
+        background: #f8fafc;
+    }
+</style>
+
+<div class="container-fluid px-0" id="supportsPageContainer" data-api-base-url="@apiBaseUrl">
+    <!-- Page Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
+                <i class="bi bi-headset text-primary"></i>
+                <span>Support Tickets</span>
+            </h3>
+            <p class="text-muted small mb-0">Review support tickets submitted across all tenant companies.</p>
+        </div>
+    </div>
+
+    <!-- Filter & Search Card -->
+    <div class="supports-filter-card">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="supports-search-box">
+                <i class="bi bi-search search-icon"></i>
+                <input type="text"
+                       id="searchSupportInput"
+                       placeholder="Search by subject, description, user, or company..."
+                       autocomplete="off" />
+                <button type="button" class="supports-search-clear" id="supportSearchClearBtn" title="Clear search">
+                    <i class="bi bi-x-circle-fill"></i>
+                </button>
+            </div>
+
+            <select class="form-select supports-filter-select w-auto" id="filterSupportCompanyId" aria-label="Filter by company">
+                <option value="">All Companies</option>
+            </select>
+
+            <select class="form-select supports-filter-select w-auto" id="filterSupportStatus" aria-label="Filter by ticket status">
+                <option value="">All Statuses</option>
+                <option value="1">Open</option>
+                <option value="2">In Progress</option>
+                <option value="3">Resolved</option>
+                <option value="4">Closed</option>
+            </select>
+
+            <select class="form-select supports-filter-select w-auto" id="filterSupportPageSize" style="min-width: 110px;" aria-label="Rows per page">
+                <option value="10" selected>10 / page</option>
+                <option value="25">25 / page</option>
+                <option value="50">50 / page</option>
+            </select>
+
+            <button type="button" class="btn btn-primary btn-search-action" id="btnSearchSupports">
+                <i class="bi bi-search"></i> Search
+            </button>
+
+            <button type="button" class="btn-reset-action" id="btnResetSupportFilters">
+                <i class="bi bi-arrow-counterclockwise"></i> Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- Data Table Card -->
+    <div class="supports-table-card">
+        <div id="supportsLoadingState" class="table-state-container">
+            <div class="spinner-border text-primary mb-3" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <h6 class="fw-bold text-dark mb-1">Loading Support Tickets...</h6>
+            <p class="text-muted small mb-0">Please wait while we fetch the latest tickets.</p>
+        </div>
+
+        <div id="supportsEmptyState" class="table-state-container d-none">
+            <div class="table-state-icon"><i class="bi bi-inbox"></i></div>
+            <h6 class="fw-bold text-dark mb-1">No Support Tickets Found</h6>
+            <p class="text-muted small mb-0">No support tickets have been submitted yet.</p>
+        </div>
+
+        <div id="supportsNoResultsState" class="table-state-container d-none">
+            <div class="table-state-icon"><i class="bi bi-search"></i></div>
+            <h6 class="fw-bold text-dark mb-1">No Matching Tickets</h6>
+            <p class="text-muted small mb-0">Try adjusting your search term, company, or status filter.</p>
+        </div>
+
+        <div id="supportsErrorState" class="table-state-container d-none">
+            <div class="table-state-icon text-danger bg-danger-subtle"><i class="bi bi-exclamation-triangle"></i></div>
+            <h6 class="fw-bold text-dark mb-1">Failed to Load Support Tickets</h6>
+            <p class="text-muted small mb-3" id="supportsErrorMessageText">An unexpected error occurred.</p>
+            <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3" id="btnRetrySupports">
+                <i class="bi bi-arrow-clockwise me-1"></i> Retry
+            </button>
+        </div>
+
+        <div class="table-responsive d-none" id="supportsTableWrapper">
+            <table class="supports-custom-table" id="supportsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Company</th>
+                        <th>User</th>
+                        <th>Subject</th>
+                        <th>Attachment</th>
+                        <th>Ticket Status</th>
+                        <th>Created On</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="supportsTableBody"></tbody>
+            </table>
+        </div>
+
+        <div class="supports-pagination-bar d-none" id="supportsPaginationBar">
+            <div class="text-muted small fw-medium" id="supportsTableCountSummary"></div>
+            <nav aria-label="Support tickets pagination">
+                <ul class="pagination" id="supportsPaginationUl"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- View Support Ticket Details Modal -->
+<div class="modal fade" id="viewSupportModal" tabindex="-1" aria-labelledby="viewSupportModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header border-bottom px-4 py-3 bg-light d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary text-white p-2 rounded-3 fs-6">
+                        <i class="bi bi-headset"></i>
+                    </span>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark m-0" id="viewSupportModalTitle">Support Ticket Details</h5>
+                        <small class="text-muted" id="viewSupportModalSubtitle">Ticket #</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="small text-muted fw-semibold">Company</div>
+                        <div class="fw-bold text-dark" id="viewSupportCompany">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted fw-semibold">Submitted By</div>
+                        <div class="fw-bold text-dark" id="viewSupportUser">—</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted fw-semibold">Ticket Status</div>
+                        <div id="viewSupportStatusBadge" class="mt-1"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted fw-semibold">Created On</div>
+                        <div class="text-dark small fw-medium" id="viewSupportCreatedOn">—</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted fw-semibold">Resolved On</div>
+                        <div class="text-dark small fw-medium" id="viewSupportResolvedOn">—</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="small text-muted fw-semibold mb-1">Subject</div>
+                    <div class="p-2 px-3 bg-light rounded-3 border fw-semibold text-dark" id="viewSupportSubject">—</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="small text-muted fw-semibold mb-1">Description</div>
+                    <div class="p-3 bg-light rounded-3 border text-dark small" style="white-space: pre-wrap;" id="viewSupportDescription">—</div>
+                </div>
+
+                <div class="mb-3 d-none" id="viewSupportAdminRemarksWrap">
+                    <div class="small text-muted fw-semibold mb-1">Admin Remarks</div>
+                    <div class="p-2 px-3 bg-light rounded-3 border text-dark small" style="white-space: pre-wrap;" id="viewSupportAdminRemarks"></div>
+                </div>
+
+                <div class="d-none" id="viewSupportImageWrap">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted fw-semibold">Attachment</span>
+                        <a href="#" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none" id="viewSupportImageLink">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>Open Full Image
+                        </a>
+                    </div>
+                    <div class="text-center p-2 bg-light rounded-3 border">
+                        <img id="viewSupportImage" class="support-detail-image" alt="Support ticket attachment" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-top px-4 py-3 bg-light">
+                <button type="button" class="btn btn-light border rounded-3 px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/settings/supports.js" asp-append-version="true"></script>
+}

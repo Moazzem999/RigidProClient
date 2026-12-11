@@ -139,11 +139,22 @@
 
                     if (children.Count > 0)
                     {
+                        var isSettingsParent = isSuperAdminLayout &&
+                                               (string.Equals(parent.Name, "Settings", StringComparison.OrdinalIgnoreCase) ||
+                                                children.Any(c => string.Equals(c.Controller, "Settings", StringComparison.OrdinalIgnoreCase) &&
+                                                                  string.Equals(c.Action, "RolePermissions", StringComparison.OrdinalIgnoreCase)));
+                        var hasSupportsChild = children.Any(c =>
+                            string.Equals(c.Controller, "Settings", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(c.Action, "Supports", StringComparison.OrdinalIgnoreCase));
+                        var isSupportsRouteActive = string.Equals(currentController, "Settings", StringComparison.OrdinalIgnoreCase) &&
+                                                    string.Equals(currentAction, "Supports", StringComparison.OrdinalIgnoreCase);
+
                         var isParentActive = children.Any(c =>
                             !string.IsNullOrWhiteSpace(c.Controller) &&
                             !string.IsNullOrWhiteSpace(c.Action) &&
                             string.Equals(currentController, c.Controller, StringComparison.OrdinalIgnoreCase) &&
-                            string.Equals(currentAction, c.Action, StringComparison.OrdinalIgnoreCase));
+                            string.Equals(currentAction, c.Action, StringComparison.OrdinalIgnoreCase)) ||
+                            (isSettingsParent && isSupportsRouteActive);
                         var collapseId = $"dynSubmenu_{parent.Id}";
 
                         <li class="menu-item has-submenu @(isParentActive ? "active" : "")">
@@ -171,6 +182,15 @@
                                             <a href="@childHref" class="submenu-link" title="@child.Name">
                                                 <i class="@childIcon"></i>
                                                 <span>@child.Name</span>
+                                            </a>
+                                        </li>
+                                    }
+                                    @if (isSettingsParent && !hasSupportsChild)
+                                    {
+                                        <li class="submenu-item @(isSupportsRouteActive ? "active" : "")">
+                                            <a asp-controller="Settings" asp-action="Supports" class="submenu-link" title="Supports">
+                                                <i class="bi bi-headset submenu-icon"></i>
+                                                <span>Supports</span>
                                             </a>
                                         </li>
                                     }
@@ -222,6 +242,7 @@
                                          string.Equals(currentAction, "UserRoleMappings", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(currentAction, "SecurityManus", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(currentAction, "RolePermissions", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(currentAction, "Supports", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(currentAction, "Companies", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(currentAction, "Users", StringComparison.OrdinalIgnoreCase)));
 
@@ -264,6 +285,12 @@
                             <a asp-controller="Settings" asp-action="RolePermissions" class="submenu-link">
                                 <i class="bi bi-shield-check submenu-icon"></i>
                                 <span>RolePermissions</span>
+                            </a>
+                        </li>
+                        <li class="submenu-item @(string.Equals(currentController, "Settings", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Supports", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                            <a asp-controller="Settings" asp-action="Supports" class="submenu-link">
+                                <i class="bi bi-headset submenu-icon"></i>
+                                <span>Supports</span>
                             </a>
                         </li>
                         <li class="submenu-item @(string.Equals(currentController, "Settings", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Companies", StringComparison.OrdinalIgnoreCase) ? "active" : "")">

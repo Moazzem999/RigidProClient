@@ -46,4 +46,23 @@ public class SettingsController : Controller
 
     [HttpGet]
     public IActionResult Users() => AuthorizedSettingsView(nameof(Users));
+
+    [HttpGet]
+    public IActionResult Supports()
+    {
+        var token = Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            _logger.LogWarning("Unauthorized attempt to access Settings Supports without authentication. Redirecting to Login.");
+            return RedirectToAction("Login", "Account");
+        }
+
+        if (!RigidProClient.Filters.MenuPermissionFilter.IsSuperAdmin(Request, token))
+        {
+            _logger.LogWarning("Non-SuperAdmin attempt to access Settings Supports. Redirecting to Dashboard.");
+            return RedirectToAction("Index", "Dashboard");
+        }
+
+        return AuthorizedSettingsView(nameof(Supports));
+    }
 }
