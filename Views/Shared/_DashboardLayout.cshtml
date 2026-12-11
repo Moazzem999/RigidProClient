@@ -287,12 +287,24 @@
 
         @if (!isSuperAdminLayout)
         {
-            <div class="sidebar-footer">
-                <div class="sidebar-footer-brand">
-                    <span class="sidebar-footer-label">Powered by</span>
-                    <h6 class="brand-title m-0" style="font-size: 0.98rem;">
-                        <span class="text-primary-blue">RigidPro</span> <span class="text-white-heading">Soft</span>
-                    </h6>
+            <div class="sidebar-footer" id="sidebarFooter">
+                <div class="d-flex align-items-center justify-content-between gap-2 sidebar-footer-row">
+                    <div class="sidebar-footer-brand">
+                        <span class="sidebar-footer-label">Powered by</span>
+                        <h6 class="brand-title m-0" style="font-size: 0.98rem;">
+                            <span class="text-primary-blue">RigidPro</span> <span class="text-white-heading">Soft</span>
+                        </h6>
+                    </div>
+                    <button type="button"
+                            class="btn sidebar-support-btn"
+                            id="openSupportTicketBtn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#createSupportTicketModal"
+                            title="Create Support Ticket"
+                            aria-label="Create Support Ticket">
+                        <i class="bi bi-headset"></i>
+                        <span class="sidebar-support-text">Support</span>
+                    </button>
                 </div>
             </div>
         }
@@ -373,6 +385,103 @@
             @RenderBody()
         </main>
     </div>
+
+    @if (!isSuperAdminLayout)
+    {
+        <!-- Create Support Ticket Modal -->
+        <div class="modal fade" id="createSupportTicketModal" tabindex="-1" aria-labelledby="createSupportTicketModalTitle" aria-hidden="true" data-api-base-url="@sidebarApiBaseUrl">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+                    <div class="modal-header border-bottom px-4 py-3 bg-light d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary text-white p-2 rounded-3 fs-6">
+                                <i class="bi bi-headset"></i>
+                            </span>
+                            <div>
+                                <h5 class="modal-title fw-bold text-dark m-0" id="createSupportTicketModalTitle">Create Support Ticket</h5>
+                                <small class="text-muted">Report an issue or request assistance from RigidPro Soft</small>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <form id="createSupportTicketForm" enctype="multipart/form-data" novalidate>
+                        <div class="modal-body p-4">
+                            <div class="alert alert-danger py-2 px-3 small rounded-3 d-none mb-3" id="supportTicketAlert" role="alert"></div>
+
+                            <div class="mb-3">
+                                <label for="supportTicketSubject" class="form-label small fw-bold text-dark mb-1">
+                                    Subject <span class="text-danger">*</span>
+                                </label>
+                                <input type="text"
+                                       class="form-control rounded-3"
+                                       id="supportTicketSubject"
+                                       name="Subject"
+                                       maxlength="200"
+                                       placeholder="Brief summary of the issue"
+                                       required />
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="supportTicketDescription" class="form-label small fw-bold text-dark mb-1">
+                                    Description <span class="text-danger">*</span>
+                                </label>
+                                <textarea class="form-control rounded-3"
+                                          id="supportTicketDescription"
+                                          name="Description"
+                                          rows="4"
+                                          maxlength="2000"
+                                          placeholder="Describe the issue in detail..."
+                                          required></textarea>
+                            </div>
+
+                            <div class="mb-1">
+                                <label for="supportTicketImage" class="form-label small fw-bold text-dark mb-1">
+                                    Screenshot / Attachment <span class="text-muted fw-normal">(Optional)</span>
+                                </label>
+                                <input type="file"
+                                       class="form-control rounded-3"
+                                       id="supportTicketImage"
+                                       name="Image"
+                                       accept="image/*" />
+                                <div class="form-text small text-muted">Supports PNG, JPG, JPEG, WEBP (Max 5MB).</div>
+
+                                <div class="support-image-preview d-none mt-2" id="supportTicketImagePreviewWrap">
+                                    <img id="supportTicketImagePreview" alt="Attachment preview" />
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0"
+                                            id="supportTicketRemoveImageBtn"
+                                            title="Remove attachment">
+                                        <i class="bi bi-x-lg me-1"></i>Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer border-top px-4 py-3 bg-light">
+                            <button type="button" class="btn btn-light border rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold" id="supportTicketSubmitBtn">
+                                <i class="bi bi-send me-1"></i> Submit Ticket
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Support Ticket Toast Notification -->
+        <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+            <div id="supportTicketToast" class="toast align-items-center text-bg-success border-0 shadow-lg rounded-3" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body d-flex align-items-center gap-2" id="supportTicketToastBody">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>Support ticket submitted successfully.</span>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+    }
 
     <!-- Scripts -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
@@ -766,6 +875,10 @@
     </script>
 
     <script src="~/js/dashboard-permissions.js" asp-append-version="true"></script>
+    @if (!isSuperAdminLayout)
+    {
+        <script src="~/js/support-ticket.js" asp-append-version="true"></script>
+    }
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>
