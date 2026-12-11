@@ -219,7 +219,7 @@
                 </div>
 
                 <div class="profile-photo-actions">
-                    <input type="file" id="profilePhotoInput" accept="image/*" class="d-none" />
+                    <input type="file" id="profilePhotoInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="d-none" />
                     <div class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3" id="choosePhotoBtn">
                             <i class="bi bi-camera me-1"></i> Choose Photo
@@ -228,7 +228,7 @@
                             <span id="uploadPhotoBtnText"><i class="bi bi-cloud-upload me-1"></i> Upload Photo</span>
                         </button>
                     </div>
-                    <small class="text-muted" id="selectedPhotoFileName">PNG, JPG up to 5 MB</small>
+                    <small class="text-muted" id="selectedPhotoFileName">PNG, JPG, JPEG up to 300 KB</small>
                 </div>
             </div>
         </div>

@@ -221,20 +221,22 @@ $(function () {
         if (!file) {
             selectedFile = null;
             $uploadPhotoBtn.addClass('d-none');
-            $selectedFileName.text('PNG, JPG up to 5 MB');
+            $selectedFileName.text('PNG, JPG, JPEG up to 300 KB');
             return;
         }
 
-        if (!file.type || !file.type.startsWith('image/')) {
-            showAlert('danger', 'Please select a valid image file (PNG, JPG, WEBP, etc.).');
+        const allowedTypes = ['image/png', 'image/jpeg'];
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!allowedTypes.includes(file.type) && !['png', 'jpg', 'jpeg'].includes(ext)) {
+            showAlert('danger', 'Please select a valid PNG, JPG, or JPEG image.');
             $photoInput.val('');
             selectedFile = null;
             $uploadPhotoBtn.addClass('d-none');
             return;
         }
 
-        if (file.size > 5 * 1024 * 1024) {
-            showAlert('danger', 'Image size must be 5 MB or smaller.');
+        if (file.size > 300 * 1024) {
+            showAlert('danger', 'Image size must be 300 KB or smaller.');
             $photoInput.val('');
             selectedFile = null;
             $uploadPhotoBtn.addClass('d-none');
@@ -293,7 +295,7 @@ $(function () {
             selectedFile = null;
             $photoInput.val('');
             $uploadPhotoBtn.addClass('d-none');
-            $selectedFileName.text('PNG, JPG up to 5 MB');
+            $selectedFileName.text('PNG, JPG, JPEG up to 300 KB');
 
             // Refresh user info so the latest server imagePath is loaded and synced to the navbar avatar
             loadUserInfo();
