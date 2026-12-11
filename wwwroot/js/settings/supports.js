@@ -32,9 +32,9 @@ $(function () {
     const $noResultsState = $('#supportsNoResultsState');
     const $errorState = $('#supportsErrorState');
     const $errorMsg = $('#supportsErrorMessageText');
-    const $tableWrapper = $('#supportsTableWrapper');
+    const $table = $('#supportsTable');
     const $tableBody = $('#supportsTableBody');
-    const $paginationBar = $('#supportsPaginationBar');
+    const $paginationNav = $('#supportsPaginationNav');
     const $countSummary = $('#supportsTableCountSummary');
     const $paginationUl = $('#supportsPaginationUl');
 
@@ -132,16 +132,24 @@ $(function () {
         $emptyState.addClass('d-none');
         $noResultsState.addClass('d-none');
         $errorState.addClass('d-none');
-        $tableWrapper.addClass('d-none');
-        $paginationBar.addClass('d-none');
+        $table.addClass('d-none');
+        $paginationNav.addClass('d-none');
 
-        if (stateName === 'loading') $loadingState.removeClass('d-none');
-        else if (stateName === 'empty') $emptyState.removeClass('d-none');
-        else if (stateName === 'no-results') $noResultsState.removeClass('d-none');
-        else if (stateName === 'error') $errorState.removeClass('d-none');
-        else if (stateName === 'data') {
-            $tableWrapper.removeClass('d-none');
-            $paginationBar.removeClass('d-none');
+        if (stateName === 'loading') {
+            $loadingState.removeClass('d-none');
+            $countSummary.text('Showing 0 to 0 of 0 entries');
+        } else if (stateName === 'empty') {
+            $emptyState.removeClass('d-none');
+            $countSummary.text('Showing 0 to 0 of 0 entries');
+        } else if (stateName === 'no-results') {
+            $noResultsState.removeClass('d-none');
+            $countSummary.text('Showing 0 to 0 of 0 entries');
+        } else if (stateName === 'error') {
+            $errorState.removeClass('d-none');
+            $countSummary.text('Showing 0 to 0 of 0 entries');
+        } else if (stateName === 'data') {
+            $table.removeClass('d-none');
+            $paginationNav.removeClass('d-none');
         }
     }
 

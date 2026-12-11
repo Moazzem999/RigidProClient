@@ -376,52 +376,76 @@
     }
 
     .table-state-container {
-        padding: 4rem 1.5rem;
+        padding: 3.5rem 1.5rem;
         text-align: center;
     }
 
-    .table-state-icon {
+    .dash-state-icon-circle {
         width: 64px;
         height: 64px;
         border-radius: 50%;
-        background-color: #f1f5f9;
-        color: #64748b;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.75rem;
-        margin-bottom: 1rem;
     }
 
-    .supports-pagination-bar {
+    .dash-state-icon-circle.icon-loading {
+        background-color: #eff6ff;
+    }
+
+    .dash-state-icon-circle.icon-error {
+        background-color: #fee2e2;
+    }
+
+    .dash-state-icon-circle.icon-empty {
+        background-color: #f1f5f9;
+    }
+
+    .supports-card-footer {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
         padding: 1rem 1.5rem;
-        border-top: 1px solid #e2e8f0;
         background-color: #ffffff;
+        border-top: 1px solid #f1f5f9;
     }
 
-    .supports-pagination-bar .pagination {
-        margin-bottom: 0;
-        gap: 0.25rem;
-    }
-
-    .supports-pagination-bar .page-link {
-        border-radius: 8px;
-        border: 1px solid #e2e8f0;
-        color: #475569;
-        font-weight: 600;
+    .table-count-text {
         font-size: 0.85rem;
-        padding: 0.42rem 0.78rem;
+        color: #64748b;
     }
 
-    .supports-pagination-bar .page-item.active .page-link {
+    .pagination-custom {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .pagination-custom .page-link {
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.38rem 0.72rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #475569;
+        background: #ffffff;
+        transition: all 0.15s ease;
+    }
+
+    .pagination-custom .page-item.active .page-link {
         background-color: #2563eb;
         border-color: #2563eb;
         color: #ffffff;
+    }
+
+    .pagination-custom .page-item.disabled .page-link {
+        opacity: 0.5;
+        cursor: not-allowed;
     }
 
     .support-detail-image {
@@ -501,57 +525,74 @@
 
     <!-- Data Table Card -->
     <div class="supports-table-card">
-        <div id="supportsLoadingState" class="table-state-container">
-            <div class="spinner-border text-primary mb-3" role="status">
-                <span class="visually-hidden">Loading...</span>
-            </div>
-            <h6 class="fw-bold text-dark mb-1">Loading Support Tickets...</h6>
-            <p class="text-muted small mb-0">Please wait while we fetch the latest tickets.</p>
-        </div>
-
-        <div id="supportsEmptyState" class="table-state-container d-none">
-            <div class="table-state-icon"><i class="bi bi-inbox"></i></div>
-            <h6 class="fw-bold text-dark mb-1">No Support Tickets Found</h6>
-            <p class="text-muted small mb-0">No support tickets have been submitted yet.</p>
-        </div>
-
-        <div id="supportsNoResultsState" class="table-state-container d-none">
-            <div class="table-state-icon"><i class="bi bi-search"></i></div>
-            <h6 class="fw-bold text-dark mb-1">No Matching Tickets</h6>
-            <p class="text-muted small mb-0">Try adjusting your search term, company, or status filter.</p>
-        </div>
-
-        <div id="supportsErrorState" class="table-state-container d-none">
-            <div class="table-state-icon text-danger bg-danger-subtle"><i class="bi bi-exclamation-triangle"></i></div>
-            <h6 class="fw-bold text-dark mb-1">Failed to Load Support Tickets</h6>
-            <p class="text-muted small mb-3" id="supportsErrorMessageText">An unexpected error occurred.</p>
-            <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3" id="btnRetrySupports">
-                <i class="bi bi-arrow-clockwise me-1"></i> Retry
-            </button>
-        </div>
-
-        <div class="table-responsive d-none" id="supportsTableWrapper">
-            <table class="supports-custom-table" id="supportsTable">
+        <div class="table-responsive">
+            <table class="supports-custom-table d-none" id="supportsTable">
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Company</th>
-                        <th>User</th>
-                        <th>Subject</th>
-                        <th>Attachment</th>
-                        <th>Ticket Status</th>
-                        <th>Created On</th>
-                        <th class="text-end">Actions</th>
+                        <th style="width: 90px;"># ID</th>
+                        <th style="min-width: 170px;">COMPANY</th>
+                        <th style="min-width: 150px;">USER</th>
+                        <th style="min-width: 240px;">SUBJECT</th>
+                        <th style="width: 110px;">ATTACHMENT</th>
+                        <th style="width: 130px;">STATUS</th>
+                        <th style="min-width: 160px;">CREATED ON</th>
+                        <th style="width: 100px;" class="text-end">ACTION</th>
                     </tr>
                 </thead>
                 <tbody id="supportsTableBody"></tbody>
             </table>
+
+            <!-- Loading State -->
+            <div id="supportsLoadingState" class="table-state-container">
+                <div class="dash-state-icon-circle icon-loading mb-3">
+                    <div class="spinner-border text-primary" style="width: 2rem; height: 2rem;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <h5 class="fw-bold text-dark mb-1">Fetching Support Tickets</h5>
+                <p class="text-muted small mb-0">Connecting to secure API server and loading support tickets...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="supportsEmptyState" class="table-state-container d-none">
+                <div class="dash-state-icon-circle icon-empty mb-3">
+                    <i class="bi bi-inbox text-muted fs-3"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-1">No Support Tickets Found</h5>
+                <p class="text-muted small mb-0">No support tickets have been submitted yet.</p>
+            </div>
+
+            <!-- No Search Results State -->
+            <div id="supportsNoResultsState" class="table-state-container d-none">
+                <div class="dash-state-icon-circle icon-empty mb-3">
+                    <i class="bi bi-search text-muted fs-3"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-1">No Matching Records</h5>
+                <p class="text-muted small mb-0">Try adjusting your search term, company, or status filter.</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="supportsErrorState" class="table-state-container d-none">
+                <div class="dash-state-icon-circle icon-error mb-3">
+                    <i class="bi bi-exclamation-triangle-fill text-danger fs-3"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-1">Unable to Load Support Tickets</h5>
+                <p class="text-muted small mb-3" id="supportsErrorMessageText">
+                    Failed to fetch data from the server. Please verify your connection or API status.
+                </p>
+                <button type="button" class="btn btn-primary btn-sm px-4 py-2 rounded-3" id="btnRetrySupports">
+                    <i class="bi bi-arrow-repeat me-1"></i> Try Again
+                </button>
+            </div>
         </div>
 
-        <div class="supports-pagination-bar d-none" id="supportsPaginationBar">
-            <div class="text-muted small fw-medium" id="supportsTableCountSummary"></div>
-            <nav aria-label="Support tickets pagination">
-                <ul class="pagination" id="supportsPaginationUl"></ul>
+        <!-- Card Footer with Pagination Controls -->
+        <div class="supports-card-footer">
+            <div class="d-flex align-items-center">
+                <span id="supportsTableCountSummary" class="table-count-text">Showing 0 to 0 of 0 entries</span>
+            </div>
+            <nav id="supportsPaginationNav" class="d-none" aria-label="Support tickets pagination">
+                <ul class="pagination-custom mb-0" id="supportsPaginationUl"></ul>
             </nav>
         </div>
     </div>
