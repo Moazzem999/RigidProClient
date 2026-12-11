@@ -339,13 +339,19 @@
                                 }
                             }
                         }
-                        @defaultInitials
+                        <span id="userAvatarText">@defaultInitials</span>
+                        <img id="userAvatarImage" class="d-none" alt="Profile Photo" />
                     </div>
                     <ul class="dropdown-menu dropdown-menu-end user-dropdown-menu shadow-sm" aria-labelledby="userAvatarInitials">
                         <li class="px-3 py-2 border-bottom">
                             <div class="fw-bold text-dark" id="userDisplayName">@(ViewBag.UserDisplayName ?? "")</div>
                             <small class="text-muted text-truncate d-block" id="userDisplayEmail">@(ViewBag.UserDisplayEmail ?? "")</small>
                             <small class="text-muted text-truncate d-none mt-1" id="userSaasContext"></small>
+                        </li>
+                        <li>
+                            <a asp-controller="Account" asp-action="ProfileInfo" class="dropdown-item py-2 small">
+                                <i class="bi bi-person-circle me-2 text-primary"></i> Profile Info
+                            </a>
                         </li>
                         <li>
                             <a asp-controller="Account" asp-action="ChangePassword" class="dropdown-item py-2 small">
@@ -445,12 +451,38 @@
                 } else if (parts.length === 1 && parts[0].length === 1) {
                     initials = parts[0].toUpperCase();
                 }
-                const avatarEl = document.getElementById('userAvatarInitials');
-                if (avatarEl) {
-                    avatarEl.textContent = initials;
+                const avatarTextEl = document.getElementById('userAvatarText');
+                if (avatarTextEl) {
+                    avatarTextEl.textContent = initials;
                 }
             }
+
+            const cachedAvatarUrl = localStorage.getItem('userProfilePhotoUrl') || '';
+            applyUserAvatarPhoto(cachedAvatarUrl);
         }
+
+        function applyUserAvatarPhoto(photoUrl) {
+            const avatarTextEl = document.getElementById('userAvatarText');
+            const avatarImgEl = document.getElementById('userAvatarImage');
+            if (!avatarTextEl || !avatarImgEl) return;
+
+            if (photoUrl) {
+                avatarImgEl.onload = function () {
+                    avatarImgEl.classList.remove('d-none');
+                    avatarTextEl.classList.add('d-none');
+                };
+                avatarImgEl.onerror = function () {
+                    avatarImgEl.classList.add('d-none');
+                    avatarTextEl.classList.remove('d-none');
+                };
+                avatarImgEl.src = photoUrl;
+            } else {
+                avatarImgEl.removeAttribute('src');
+                avatarImgEl.classList.add('d-none');
+                avatarTextEl.classList.remove('d-none');
+            }
+        }
+        window.applyUserAvatarPhoto = applyUserAvatarPhoto;
 
         function getSidebarCompanyId() {
             const storedId = localStorage.getItem('companyId');
@@ -553,11 +585,51 @@
             });
         }
 
+        function loadUserAvatarProfile() {
+            const brandContainer = document.getElementById('sidebarCompanyBrand');
+            let apiBaseUrl = ((brandContainer ? brandContainer.getAttribute('data-api-base-url') : '') || 'https://localhost:7148').replace(/\/+$/, '');
+            if (window.location.protocol === 'https:' && apiBaseUrl.startsWith('http://localhost:')) {
+                apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
+            }
+
+            const token = localStorage.getItem('token') || '';
+            if (!token || typeof $ === 'undefined') return;
+
+            $.ajax({
+                url: `${apiBaseUrl}/api/Users/GetUserInfo`,
+                type: 'GET',
+                dataType: 'json',
+                headers: {
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                cache: false,
+                timeout: 10000
+            }).done(function (res) {
+                if (res && res.succeeded !== false && res.data) {
+                    const user = res.data.user || {};
+                    const employee = res.data.employee || {};
+                    const rawPath = user.imagePath || user.ImagePath || employee.imagePath || employee.ImagePath || '';
+                    let fullUrl = '';
+                    if (rawPath) {
+                        fullUrl = (rawPath.startsWith('http://') || rawPath.startsWith('https://'))
+                            ? rawPath
+                            : `${apiBaseUrl}${rawPath.startsWith('/') ? rawPath : '/' + rawPath}`;
+                    }
+                    try {
+                        localStorage.setItem('userProfilePhotoUrl', fullUrl);
+                    } catch (e) {}
+                    applyUserAvatarPhoto(fullUrl);
+                }
+            });
+        }
+
         // Run immediately and on DOMContentLoaded
         populateUserProfile();
         document.addEventListener('DOMContentLoaded', function () {
             populateUserProfile();
             loadSidebarCompanyBrand();
+            loadUserAvatarProfile();
 
             // Mobile & Desktop Sidebar Interactions
             const sidebar = document.getElementById('dashboardSidebar');
@@ -661,6 +733,7 @@
                 localStorage.removeItem('companyId');
                 localStorage.removeItem('companyName');
                 localStorage.removeItem('companyLogoUrl');
+                localStorage.removeItem('userProfilePhotoUrl');
                 localStorage.removeItem('rigidpro_role_permissions');
                 document.cookie = "token=; path=/; max-age=0";
                 document.cookie = "rigidpro_token=; path=/; max-age=0";

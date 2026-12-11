@@ -1,0 +1,312 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Profile Info";
+    var apiBaseUrl = ViewBag.ApiBaseUrl as string ?? "https://localhost:7148";
+}
+
+<style>
+    .profile-info-page {
+        max-width: 920px;
+        margin: 0 auto;
+    }
+
+    .dash-breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.85rem;
+        color: #64748b;
+        margin-bottom: 1.5rem;
+    }
+
+    .dash-breadcrumb .separator {
+        font-size: 0.7rem;
+        color: #cbd5e1;
+    }
+
+    .dash-breadcrumb .current {
+        color: #1e293b;
+        font-weight: 600;
+    }
+
+    .profile-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1.75rem 2rem;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+        margin-bottom: 1.5rem;
+    }
+
+    .profile-hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .profile-avatar-wrapper {
+        position: relative;
+        width: 108px;
+        height: 108px;
+        border-radius: 50%;
+        background: #2563eb;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        font-weight: 700;
+        border: 4px solid #eff6ff;
+        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .profile-avatar-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .profile-hero-meta {
+        flex: 1;
+        min-width: 220px;
+    }
+
+    .profile-hero-name {
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 0.25rem;
+    }
+
+    .profile-hero-sub {
+        color: #64748b;
+        font-size: 0.92rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .profile-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .profile-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.7rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        background: #f1f5f9;
+        color: #334155;
+    }
+
+    .profile-badge.primary {
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .profile-badge.success {
+        background: #ecfdf5;
+        color: #047857;
+    }
+
+    .profile-photo-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.5rem;
+    }
+
+    .profile-section-title {
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 1.15rem;
+        padding-bottom: 0.65rem;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .profile-section-title i {
+        color: #2563eb;
+    }
+
+    .info-item-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #64748b;
+        margin-bottom: 0.2rem;
+    }
+
+    .info-item-value {
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #1e293b;
+        word-break: break-word;
+    }
+
+    @@media (max-width: 767.98px) {
+        .profile-card {
+            padding: 1.25rem;
+        }
+
+        .profile-photo-actions {
+            align-items: flex-start;
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="profile-info-page" id="profileInfoPageContainer" data-api-base-url="@apiBaseUrl">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="dash-breadcrumb">
+        <span>Account</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span class="current">Profile Info</span>
+    </nav>
+
+    <!-- Inline Alert Banner -->
+    <div id="profileInfoAlert" class="alert alert-danger d-none align-items-center gap-2 py-2 px-3 rounded-3 small mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill flex-shrink-0" id="profileInfoAlertIcon"></i>
+        <span id="profileInfoAlertText">Unable to load profile information.</span>
+    </div>
+
+    <!-- Loading Skeleton / Spinner -->
+    <div id="profileInfoLoading" class="profile-card text-center py-5">
+        <div class="spinner-border text-primary mb-2" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <div class="text-muted small">Loading your profile information...</div>
+    </div>
+
+    <!-- Profile Content -->
+    <div id="profileInfoContent" class="d-none">
+        <!-- Hero & Photo Upload Card -->
+        <div class="profile-card">
+            <div class="profile-hero">
+                <div class="profile-avatar-wrapper" id="profileAvatarPreviewBox">
+                    <span id="profileAvatarInitials">U</span>
+                    <img id="profileAvatarImage" class="d-none" alt="Profile Photo" />
+                </div>
+
+                <div class="profile-hero-meta">
+                    <h1 class="profile-hero-name" id="profileHeroName">-</h1>
+                    <div class="profile-hero-sub" id="profileHeroEmail">-</div>
+                    <div class="profile-badges">
+                        <span class="profile-badge primary d-none" id="profileDesignationBadge">
+                            <i class="bi bi-briefcase"></i>
+                            <span id="profileDesignationText"></span>
+                        </span>
+                        <span class="profile-badge d-none" id="profileEmpCodeBadge">
+                            <i class="bi bi-person-badge"></i>
+                            <span id="profileEmpCodeText"></span>
+                        </span>
+                        <span class="profile-badge success" id="profileStatusBadge">
+                            <i class="bi bi-check-circle"></i>
+                            <span id="profileStatusText">Active</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="profile-photo-actions">
+                    <input type="file" id="profilePhotoInput" accept="image/*" class="d-none" />
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3" id="choosePhotoBtn">
+                            <i class="bi bi-camera me-1"></i> Choose Photo
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm rounded-3 px-3 d-none" id="uploadPhotoBtn">
+                            <span id="uploadPhotoBtnText"><i class="bi bi-cloud-upload me-1"></i> Upload Photo</span>
+                        </button>
+                    </div>
+                    <small class="text-muted" id="selectedPhotoFileName">PNG, JPG up to 5 MB</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Account Details -->
+        <div class="profile-card">
+            <h2 class="profile-section-title">
+                <i class="bi bi-person-lines-fill"></i>
+                <span>Account Details</span>
+            </h2>
+            <div class="row g-3">
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Full Name</div>
+                    <div class="info-item-value" id="userFullName">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Username</div>
+                    <div class="info-item-value" id="userUsername">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Email Address</div>
+                    <div class="info-item-value" id="userEmail">-</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Employee Details (shown when employee object exists) -->
+        <div class="profile-card d-none" id="employeeDetailsCard">
+            <h2 class="profile-section-title">
+                <i class="bi bi-briefcase-fill"></i>
+                <span>Employee Information</span>
+            </h2>
+            <div class="row g-3">
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Employee Code</div>
+                    <div class="info-item-value" id="empCode">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Designation</div>
+                    <div class="info-item-value" id="empDesignation">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Mobile Number</div>
+                    <div class="info-item-value" id="empMobile">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Father's Name</div>
+                    <div class="info-item-value" id="empFatherName">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">NID No</div>
+                    <div class="info-item-value" id="empNidNo">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Date of Birth</div>
+                    <div class="info-item-value" id="empDob">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Joining Date</div>
+                    <div class="info-item-value" id="empJoiningDate">-</div>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                    <div class="info-item-label">Academic Qualification</div>
+                    <div class="info-item-value" id="empQualification">-</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="info-item-label">Present Address</div>
+                    <div class="info-item-value" id="empPresentAddress">-</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="info-item-label">Permanent Address</div>
+                    <div class="info-item-value" id="empPermanentAddress">-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/account/profile-info.js" asp-append-version="true"></script>
+}
