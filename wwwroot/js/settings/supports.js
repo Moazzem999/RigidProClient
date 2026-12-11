@@ -11,6 +11,7 @@ $(function () {
 
     const GET_ALL_FOR_ADMIN_URL = `${apiBaseUrl}/api/Supports/GetAllForAdmin`;
     const GET_ALL_COMPANIES_URL = `${apiBaseUrl}/api/Company/GetAllCompanies`;
+    const GET_SUPPORT_STATUSES_URL = `${apiBaseUrl}/api/Dropdown/GetAllSupportTicketStatus`;
 
     // DOM Elements
     const $searchInput = $('#searchSupportInput');
@@ -168,6 +169,34 @@ $(function () {
             },
             error: function () {
                 companiesList = [];
+            }
+        });
+    }
+
+    function loadTicketStatusesDropdown() {
+        $.ajax({
+            url: GET_SUPPORT_STATUSES_URL,
+            type: 'GET',
+            headers: getAuthHeaders(),
+            dataType: 'json',
+            success: function (res) {
+                const items = (res && res.succeeded !== false && Array.isArray(res.data))
+                    ? res.data
+                    : (Array.isArray(res) ? res : []);
+                if (!items.length) return;
+
+                const currentVal = $statusSelect.val();
+                $statusSelect.find('option:not(:first)').remove();
+                items.forEach(function (item) {
+                    const id = item.id ?? item.Id;
+                    const name = item.name ?? item.Name ?? '';
+                    if (id != null && name) {
+                        $statusSelect.append(`<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`);
+                    }
+                });
+                if (currentVal) {
+                    $statusSelect.val(currentVal);
+                }
             }
         });
     }
@@ -600,5 +629,6 @@ $(function () {
 
     // Initial Load
     loadCompaniesDropdown();
+    loadTicketStatusesDropdown();
     loadSupports();
 });
