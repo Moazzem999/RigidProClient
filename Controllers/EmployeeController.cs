@@ -90,4 +90,37 @@ public class EmployeeController : Controller
 
         return View();
     }
+
+    [HttpGet]
+    public IActionResult Salary() => RenderUnderDevelopment("Salary");
+
+    [HttpGet]
+    public IActionResult Leave() => RenderUnderDevelopment("Leave");
+
+    [HttpGet]
+    public IActionResult ProvidentFund() => RenderUnderDevelopment("Provident Fund");
+
+    [HttpGet]
+    public IActionResult Termination() => RenderUnderDevelopment("Termination");
+
+    [HttpGet]
+    public IActionResult Advance() => RenderUnderDevelopment("Advance");
+
+    private IActionResult RenderUnderDevelopment(string featureName)
+    {
+        var token = Request.Cookies["rigidpro_token"] ?? Request.Cookies["token"];
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            _logger.LogWarning("Unauthorized attempt to access Employee {Feature} without authentication. Redirecting to Login.", featureName);
+            return RedirectToAction("Login", "Account");
+        }
+
+        ViewBag.ApiBaseUrl = _configuration["ApiBaseUrl"] ?? "https://localhost:7148";
+        ViewBag.UserDisplayName = System.Net.WebUtility.UrlDecode(Request.Cookies["userDisplayName"] ?? "");
+        ViewBag.UserDisplayEmail = System.Net.WebUtility.UrlDecode(Request.Cookies["userDisplayEmail"] ?? "");
+        ViewData["ModuleName"] = "HRM";
+        ViewData["FeatureName"] = featureName;
+
+        return View("UnderDevelopment");
+    }
 }

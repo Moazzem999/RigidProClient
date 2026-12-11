@@ -1,0 +1,110 @@
+@{
+    Layout = "_DashboardLayout";
+    var featureName = ViewData["FeatureName"] as string ?? "This Feature";
+    var moduleName = ViewData["ModuleName"] as string ?? "Dashboard";
+    ViewData["Title"] = $"{featureName} - Upcoming";
+}
+
+<style>
+    .under-dev-page {
+        max-width: 720px;
+        margin: 0 auto;
+    }
+
+    .dash-breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.85rem;
+        color: #64748b;
+        margin-bottom: 1.5rem;
+    }
+
+    .dash-breadcrumb .separator {
+        font-size: 0.7rem;
+        color: #cbd5e1;
+    }
+
+    .dash-breadcrumb .current {
+        color: #1e293b;
+        font-weight: 600;
+    }
+
+    .under-dev-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 3rem 2rem;
+        text-align: center;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .under-dev-icon {
+        width: 76px;
+        height: 76px;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        color: #2563eb;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .under-dev-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.35rem 0.85rem;
+        border-radius: 999px;
+        background: #fef3c7;
+        color: #b45309;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 1rem;
+    }
+
+    .under-dev-title {
+        font-size: 1.55rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 0.65rem;
+    }
+
+    .under-dev-desc {
+        color: #64748b;
+        font-size: 0.96rem;
+        max-width: 480px;
+        margin: 0 auto 1.75rem;
+        line-height: 1.6;
+    }
+</style>
+
+<div class="under-dev-page">
+    <nav aria-label="breadcrumb" class="dash-breadcrumb">
+        <span>@moduleName</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span class="current">@featureName</span>
+    </nav>
+
+    <div class="under-dev-card">
+        <div class="under-dev-icon">
+            <i class="bi bi-tools"></i>
+        </div>
+        <div>
+            <span class="under-dev-badge">
+                <i class="bi bi-hourglass-split"></i> Upcoming &bull; Under Development
+            </span>
+        </div>
+        <h1 class="under-dev-title">@featureName</h1>
+        <p class="under-dev-desc">
+            This module is currently under active development and will be available in an upcoming release.
+        </p>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary rounded-3 px-4 py-2">
+            <i class="bi bi-grid-fill me-2"></i>Back to Dashboard
+        </a>
+    </div>
+</div>
