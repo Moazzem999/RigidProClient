@@ -1,7 +1,8 @@
 (function ($) {
     'use strict';
 
-    const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
+    const MAX_IMAGE_BYTES = 300 * 1024; // 300 KB
+    const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg'];
 
     function resolveApiBaseUrl(modalEl) {
         let baseUrl = (modalEl ? modalEl.getAttribute('data-api-base-url') : '') || 'https://localhost:7148';
@@ -90,15 +91,15 @@
                 return;
             }
 
-            if (!file.type || !file.type.startsWith('image/')) {
+            if (!file.type || !ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
                 clearImagePreview();
-                showError('Please select a valid image file (PNG, JPG, JPEG, WEBP).');
+                showError('Please select a valid image file (PNG, JPG, JPEG).');
                 return;
             }
 
             if (file.size > MAX_IMAGE_BYTES) {
                 clearImagePreview();
-                showError('Image size must be 5MB or less.');
+                showError('Image size must be 300 KB or less.');
                 return;
             }
 
