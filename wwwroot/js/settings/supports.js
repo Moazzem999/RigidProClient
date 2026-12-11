@@ -367,22 +367,18 @@ $(function () {
             const userName = item.userName || (item.userId ? `User #${item.userId}` : '—');
             const subject = item.subject || '—';
             const description = item.description || '';
-            const imageUrl = resolveImageUrl(item.imagePath);
-
-            const attachmentHtml = imageUrl
-                ? `<img src="${escapeHtml(imageUrl)}" alt="Ticket attachment" class="support-thumb js-view-support" data-id="${escapeHtml(id)}" title="Click to view details" />`
-                : `<span class="text-muted small">—</span>`;
 
             return `
                 <tr>
                     <td><span class="support-id-pill">#${escapeHtml(id)}</span></td>
-                    <td><span class="fw-semibold text-dark">${escapeHtml(companyName)}</span></td>
-                    <td><span>${escapeHtml(userName)}</span></td>
+                    <td>
+                        <div class="fw-semibold text-dark">${escapeHtml(companyName)}</div>
+                        <div class="small text-muted"><i class="bi bi-person me-1"></i>${escapeHtml(userName)}</div>
+                    </td>
                     <td>
                         <div class="support-subject-title" title="${escapeHtml(subject)}">${escapeHtml(subject)}</div>
                         ${description ? `<div class="support-subject-desc" title="${escapeHtml(description)}">${escapeHtml(description)}</div>` : ''}
                     </td>
-                    <td>${attachmentHtml}</td>
                     <td>${renderStatusBadge(item.ticketStatus)}</td>
                     <td class="text-muted small text-nowrap">${formatDateTime(item.createdOn)}</td>
                     <td class="text-end">
