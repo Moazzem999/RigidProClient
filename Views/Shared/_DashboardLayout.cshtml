@@ -457,7 +457,23 @@
                 }
             }
 
-            const cachedAvatarUrl = localStorage.getItem('userProfilePhotoUrl') || '';
+            let cachedAvatarUrl = localStorage.getItem('userProfilePhotoUrl') || '';
+            if (!cachedAvatarUrl && userJson) {
+                try {
+                    const storedUser = JSON.parse(userJson);
+                    const rawImg = storedUser.imagePath || storedUser.ImagePath || '';
+                    if (rawImg) {
+                        const brandContainer = document.getElementById('sidebarCompanyBrand');
+                        let baseUrl = ((brandContainer ? brandContainer.getAttribute('data-api-base-url') : '') || 'https://localhost:7148').replace(/\/+$/, '');
+                        if (window.location.protocol === 'https:' && baseUrl.startsWith('http://localhost:')) {
+                            baseUrl = baseUrl.replace('http://localhost:', 'https://localhost:');
+                        }
+                        cachedAvatarUrl = (rawImg.startsWith('http://') || rawImg.startsWith('https://'))
+                            ? rawImg
+                            : `${baseUrl}${rawImg.startsWith('/') ? rawImg : '/' + rawImg}`;
+                    }
+                } catch (e) {}
+            }
             applyUserAvatarPhoto(cachedAvatarUrl);
         }
 
@@ -608,8 +624,7 @@
             }).done(function (res) {
                 if (res && res.succeeded !== false && res.data) {
                     const user = res.data.user || {};
-                    const employee = res.data.employee || {};
-                    const rawPath = user.imagePath || user.ImagePath || employee.imagePath || employee.ImagePath || '';
+                    const rawPath = user.imagePath || user.ImagePath || '';
                     let fullUrl = '';
                     if (rawPath) {
                         fullUrl = (rawPath.startsWith('http://') || rawPath.startsWith('https://'))

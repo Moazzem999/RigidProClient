@@ -129,7 +129,7 @@ $(function () {
             $('#profileStatusText').text('Inactive');
         }
 
-        const rawImagePath = user.imagePath || user.ImagePath || (employee && (employee.imagePath || employee.ImagePath)) || '';
+        const rawImagePath = user.imagePath || user.ImagePath || '';
         const fullPhotoUrl = getFullImageUrl(rawImagePath);
         setAvatarPreview(fullPhotoUrl, fullName);
 

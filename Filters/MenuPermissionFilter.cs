@@ -32,6 +32,7 @@ public class MenuPermissionFilter : IActionFilter
             (string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(action, "Login", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(action, "Logout", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(action, "ProfileInfo", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(action, "ChangePassword", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(action, "PermissionDenied", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(action, "Error", StringComparison.OrdinalIgnoreCase)))

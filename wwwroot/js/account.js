@@ -347,6 +347,13 @@ $(function () {
                         const employeeId = parseNullableInt(user.employeeId ?? user.EmployeeId ?? claims.EmployeeId ?? claims.employeeId);
                         const companyId = parseNullableInt(user.companyId ?? user.CompanyId ?? claims.CompanyId ?? claims.companyId);
                         const companyName = user.companyName ?? user.CompanyName ?? '';
+                        const rawImagePath = user.imagePath ?? user.ImagePath ?? '';
+                        let profilePhotoUrl = '';
+                        if (rawImagePath) {
+                            profilePhotoUrl = (rawImagePath.startsWith('http://') || rawImagePath.startsWith('https://'))
+                                ? rawImagePath
+                                : `${apiBaseUrl}${rawImagePath.startsWith('/') ? rawImagePath : '/' + rawImagePath}`;
+                        }
 
                         // Cache token & SaaS user context in localStorage
                         if (token) {
@@ -361,6 +368,7 @@ $(function () {
                                 localStorage.setItem('employeeId', employeeId !== null ? String(employeeId) : '');
                                 localStorage.setItem('companyId', companyId !== null ? String(companyId) : '');
                                 localStorage.setItem('companyName', companyName || '');
+                                localStorage.setItem('userProfilePhotoUrl', profilePhotoUrl);
                             } catch (storageEx) {
                                 console.warn('LocalStorage error:', storageEx);
                             }
