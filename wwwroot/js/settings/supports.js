@@ -9,9 +9,12 @@ $(function () {
         apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
     }
 
-    const GET_ALL_FOR_ADMIN_URL = `${apiBaseUrl}/api/Supports/GetAllForAdmin`;
+    const BASE_SUPPORTS_URL = `${apiBaseUrl}/api/Supports`;
+    const GET_ALL_FOR_ADMIN_URL = `${BASE_SUPPORTS_URL}/GetAllForAdmin`;
     const GET_ALL_COMPANIES_URL = `${apiBaseUrl}/api/Company/GetAllCompanies`;
     const GET_SUPPORT_STATUSES_URL = `${apiBaseUrl}/api/Dropdown/GetAllSupportTicketStatus`;
+    const MAX_IMAGE_BYTES = 300 * 1024; // 300 KB
+    const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg'];
 
     // DOM Elements
     const $searchInput = $('#searchSupportInput');
@@ -43,14 +46,45 @@ $(function () {
         ? new bootstrap.Modal($viewModalEl[0])
         : null;
 
+    const $editModalEl = $('#editSupportModal');
+    const editModalInstance = ($editModalEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Modal($editModalEl[0])
+        : null;
+    const $editForm = $('#editSupportForm');
+    const $editAlert = $('#editSupportAlert');
+    const $editId = $('#editSupportId');
+    const $editSubject = $('#editSupportSubject');
+    const $editStatus = $('#editSupportStatus');
+    const $editDescription = $('#editSupportDescription');
+    const $editAdminRemarks = $('#editSupportAdminRemarks');
+    const $editImageInput = $('#editSupportImage');
+    const $editImagePreviewWrap = $('#editSupportImagePreviewWrap');
+    const $editImagePreview = $('#editSupportImagePreview');
+    const $editClearImageBtn = $('#editSupportClearImageBtn');
+    const $btnSubmitEdit = $('#btnSubmitEditSupport');
+
+    const $deleteModalEl = $('#deleteSupportModal');
+    const deleteModalInstance = ($deleteModalEl.length && typeof bootstrap !== 'undefined')
+        ? new bootstrap.Modal($deleteModalEl[0])
+        : null;
+    const $deleteAlert = $('#deleteSupportAlert');
+    const $btnConfirmDelete = $('#btnConfirmDeleteSupport');
+
+    const $toastEl = $('#supportAdminToast');
+    const $toastBody = $('#supportAdminToastBody');
+
     // State
     let companiesList = [];
     let filteredCompanies = [];
     let highlightedCompanyIndex = -1;
+    let supportStatuses = [];
     let currentTickets = [];
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let searchDebounceTimer = null;
+    let pendingDeleteId = null;
+    let editPreviewObjectUrl = null;
+    let editExistingImageUrl = '';
 
     function getAuthToken() {
         let token = localStorage.getItem('token') || localStorage.getItem('rigidpro_token');
@@ -193,20 +227,56 @@ $(function () {
                     : (Array.isArray(res) ? res : []);
                 if (!items.length) return;
 
-                const currentVal = $statusSelect.val();
+                supportStatuses = items;
+                const currentFilterVal = $statusSelect.val();
+                const currentEditVal = $editStatus.val();
                 $statusSelect.find('option:not(:first)').remove();
+                $editStatus.empty();
+
                 items.forEach(function (item) {
                     const id = item.id ?? item.Id;
                     const name = item.name ?? item.Name ?? '';
                     if (id != null && name) {
-                        $statusSelect.append(`<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`);
+                        const opt = `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`;
+                        $statusSelect.append(opt);
+                        $editStatus.append(opt);
                     }
                 });
-                if (currentVal) {
-                    $statusSelect.val(currentVal);
+                if (currentFilterVal) {
+                    $statusSelect.val(currentFilterVal);
+                }
+                if (currentEditVal) {
+                    $editStatus.val(currentEditVal);
                 }
             }
         });
+    }
+
+    function resolveStatusId(statusVal) {
+        const raw = statusVal === null || statusVal === undefined ? '' : String(statusVal).trim();
+        if (!raw) return '1';
+        if (/^\d+$/.test(raw)) return raw;
+
+        const norm = raw.toLowerCase().replace(/[\s_-]+/g, '');
+        const match = supportStatuses.find(function (s) {
+            const name = String(s.name ?? s.Name ?? '').toLowerCase().replace(/[\s_-]+/g, '');
+            return name === norm;
+        });
+        if (match) {
+            return String(match.id ?? match.Id);
+        }
+        if (norm === 'open') return '1';
+        if (norm === 'inprogress') return '2';
+        if (norm === 'resolved') return '3';
+        if (norm === 'closed') return '4';
+        return '1';
+    }
+
+    function showToast(message) {
+        if (!$toastEl.length || !$toastBody.length || !window.bootstrap) return;
+        $toastBody.html('<i class="bi bi-check-circle-fill"></i><span></span>');
+        $toastBody.find('span').text(message || 'Action completed successfully.');
+        window.bootstrap.Toast.getOrCreateInstance($toastEl[0], { delay: 3500 }).show();
     }
 
     function renderCompanyDropdown(filterText) {
@@ -389,6 +459,20 @@ $(function () {
                                     title="View Details"
                                     aria-label="View support ticket #${escapeHtml(id)}">
                                 <i class="bi bi-eye" style="pointer-events: none;"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn-action-icon btn-action-edit js-edit-support"
+                                    data-id="${escapeHtml(id)}"
+                                    title="Update"
+                                    aria-label="Edit support ticket #${escapeHtml(id)}">
+                                <i class="bi bi-pencil-square" style="pointer-events: none;"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn-action-icon btn-action-delete js-delete-support"
+                                    data-id="${escapeHtml(id)}"
+                                    title="Delete"
+                                    aria-label="Delete support ticket #${escapeHtml(id)}">
+                                <i class="bi bi-trash" style="pointer-events: none;"></i>
                             </button>
                         </div>
                     </td>
@@ -629,6 +713,230 @@ $(function () {
         if (id != null) {
             openSupportDetailsModal(id);
         }
+    });
+
+    function clearEditNewImage() {
+        if (editPreviewObjectUrl) {
+            URL.revokeObjectURL(editPreviewObjectUrl);
+            editPreviewObjectUrl = null;
+        }
+        $editImageInput.val('');
+        $editClearImageBtn.addClass('d-none');
+
+        if (editExistingImageUrl) {
+            $editImagePreview.attr('src', editExistingImageUrl);
+            $editImagePreviewWrap.removeClass('d-none');
+        } else {
+            $editImagePreview.removeAttr('src');
+            $editImagePreviewWrap.addClass('d-none');
+        }
+    }
+
+    function openEditSupportModal(ticketId) {
+        const ticket = currentTickets.find(t => String(t.id) === String(ticketId));
+        if (!ticket) return;
+
+        $editAlert.addClass('d-none').text('');
+        $('#editSupportModalSubtitle').text(`Ticket #${ticket.id}`);
+        $editId.val(ticket.id);
+        $editSubject.val(ticket.subject || '');
+        $editDescription.val(ticket.description || '');
+        $editAdminRemarks.val(ticket.adminRemarks || '');
+
+        if (!$editStatus.children().length) {
+            $editStatus.html(
+                '<option value="1">Open</option>' +
+                '<option value="2">In Progress</option>' +
+                '<option value="3">Resolved</option>' +
+                '<option value="4">Closed</option>'
+            );
+        }
+        $editStatus.val(resolveStatusId(ticket.ticketStatus));
+
+        editExistingImageUrl = resolveImageUrl(ticket.imagePath);
+        clearEditNewImage();
+
+        if (editModalInstance) {
+            editModalInstance.show();
+        }
+    }
+
+    function openDeleteSupportModal(ticketId) {
+        const ticket = currentTickets.find(t => String(t.id) === String(ticketId));
+        if (!ticket) return;
+
+        pendingDeleteId = ticket.id;
+        $deleteAlert.addClass('d-none').text('');
+        $('#deleteSupportTicketCode').text(`Ticket #${ticket.id}`);
+        $('#deleteSupportTicketSubject').text(ticket.subject || '—');
+
+        if (deleteModalInstance) {
+            deleteModalInstance.show();
+        }
+    }
+
+    $tableBody.on('click', '.js-edit-support', function () {
+        const id = $(this).data('id');
+        if (id != null) {
+            openEditSupportModal(id);
+        }
+    });
+
+    $tableBody.on('click', '.js-delete-support', function () {
+        const id = $(this).data('id');
+        if (id != null) {
+            openDeleteSupportModal(id);
+        }
+    });
+
+    $editImageInput.on('change', function () {
+        $editAlert.addClass('d-none').text('');
+        const file = this.files && this.files[0] ? this.files[0] : null;
+        if (!file) {
+            clearEditNewImage();
+            return;
+        }
+
+        if (!file.type || !ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
+            clearEditNewImage();
+            $editAlert.removeClass('d-none').text('Please select a valid image file (PNG, JPG, JPEG).');
+            return;
+        }
+
+        if (file.size > MAX_IMAGE_BYTES) {
+            clearEditNewImage();
+            $editAlert.removeClass('d-none').text('Image size must be 300 KB or less.');
+            return;
+        }
+
+        if (editPreviewObjectUrl) {
+            URL.revokeObjectURL(editPreviewObjectUrl);
+        }
+        editPreviewObjectUrl = URL.createObjectURL(file);
+        $editImagePreview.attr('src', editPreviewObjectUrl);
+        $editImagePreviewWrap.removeClass('d-none');
+        $editClearImageBtn.removeClass('d-none');
+    });
+
+    $editClearImageBtn.on('click', function () {
+        clearEditNewImage();
+    });
+
+    $editForm.on('submit', function (e) {
+        e.preventDefault();
+        $editAlert.addClass('d-none').text('');
+
+        const id = String($editId.val() || '').trim();
+        const subject = String($editSubject.val() || '').trim();
+        const description = String($editDescription.val() || '').trim();
+        const ticketStatus = String($editStatus.val() || '').trim();
+        const adminRemarks = String($editAdminRemarks.val() || '').trim();
+        const fileEl = $editImageInput[0];
+        const imageFile = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+
+        if (!subject) {
+            $editAlert.removeClass('d-none').text('Subject is required.');
+            $editSubject.trigger('focus');
+            return;
+        }
+        if (!description) {
+            $editAlert.removeClass('d-none').text('Description is required.');
+            $editDescription.trigger('focus');
+            return;
+        }
+        if (!ticketStatus) {
+            $editAlert.removeClass('d-none').text('Ticket status is required.');
+            $editStatus.trigger('focus');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('Id', id);
+        formData.append('Subject', subject);
+        formData.append('Description', description);
+        if (imageFile) {
+            formData.append('Image', imageFile, imageFile.name);
+        }
+        formData.append('TicketStatus', ticketStatus);
+        formData.append('AdminRemarks', adminRemarks);
+
+        const originalHtml = $btnSubmitEdit.html();
+        $btnSubmitEdit.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Updating...');
+
+        $.ajax({
+            url: BASE_SUPPORTS_URL,
+            type: 'PUT',
+            data: formData,
+            processData: false,
+            contentType: false,
+            headers: getAuthHeaders(),
+            success: function (res) {
+                if (res && res.succeeded === false) {
+                    $editAlert.removeClass('d-none').text(res.message || 'Failed to update support ticket.');
+                    return;
+                }
+                if (editModalInstance) {
+                    editModalInstance.hide();
+                }
+                showToast((res && res.message) ? res.message : 'Support ticket updated successfully.');
+                loadSupports();
+            },
+            error: function (xhr) {
+                let msg = 'Failed to update support ticket.';
+                if (xhr.status === 401) {
+                    msg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                    if (firstKey && Array.isArray(xhr.responseJSON.errors[firstKey]) && xhr.responseJSON.errors[firstKey].length) {
+                        msg = xhr.responseJSON.errors[firstKey][0];
+                    }
+                }
+                $editAlert.removeClass('d-none').text(msg);
+            },
+            complete: function () {
+                $btnSubmitEdit.prop('disabled', false).html(originalHtml);
+            }
+        });
+    });
+
+    $btnConfirmDelete.on('click', function () {
+        if (!pendingDeleteId) return;
+        $deleteAlert.addClass('d-none').text('');
+
+        const originalHtml = $btnConfirmDelete.html();
+        $btnConfirmDelete.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Deleting...');
+
+        $.ajax({
+            url: `${BASE_SUPPORTS_URL}/${encodeURIComponent(pendingDeleteId)}`,
+            type: 'DELETE',
+            headers: getAuthHeaders(),
+            success: function (res) {
+                if (res && res.succeeded === false) {
+                    $deleteAlert.removeClass('d-none').text(res.message || 'Failed to delete support ticket.');
+                    return;
+                }
+                if (deleteModalInstance) {
+                    deleteModalInstance.hide();
+                }
+                pendingDeleteId = null;
+                showToast((res && res.message) ? res.message : 'Support ticket deleted successfully.');
+                loadSupports();
+            },
+            error: function (xhr) {
+                let msg = 'Failed to delete support ticket.';
+                if (xhr.status === 401) {
+                    msg = 'Session expired or unauthorized. Please re-login.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                $deleteAlert.removeClass('d-none').text(msg);
+            },
+            complete: function () {
+                $btnConfirmDelete.prop('disabled', false).html(originalHtml);
+            }
+        });
     });
 
     // Initial Load
