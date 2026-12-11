@@ -79,6 +79,119 @@
         box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
     }
 
+    /* Company Search Combobox */
+    .company-combobox {
+        position: relative;
+        min-width: 240px;
+        max-width: 320px;
+        flex: 1 1 240px;
+    }
+
+    .company-input-wrap {
+        position: relative;
+    }
+
+    .company-input-wrap .search-icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.95rem;
+        pointer-events: none;
+    }
+
+    .company-input-wrap input {
+        padding-left: 2.5rem;
+        padding-right: 2.25rem;
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        font-size: 0.9rem;
+        color: #0f172a;
+        background-color: #ffffff;
+        transition: all 0.2s ease;
+        width: 100%;
+    }
+
+    .company-input-wrap input:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+        outline: none;
+    }
+
+    .company-clear-btn {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        padding: 0;
+        display: none;
+        line-height: 1;
+    }
+
+    .company-clear-btn:hover {
+        color: #ef4444;
+    }
+
+    .company-dropdown {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+        max-height: 240px;
+        overflow-y: auto;
+        z-index: 1060;
+        display: none;
+        padding: 0.35rem;
+        list-style: none;
+        margin: 0;
+    }
+
+    .company-dropdown.show {
+        display: block;
+    }
+
+    .company-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.6rem 0.8rem;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #1e293b;
+        transition: background-color 0.12s ease;
+    }
+
+    .company-option:hover,
+    .company-option.active {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .company-option.selected {
+        font-weight: 600;
+        background-color: #dbeafe;
+        color: #1e40af;
+    }
+
+    .company-empty {
+        padding: 0.65rem 0.75rem;
+        font-size: 0.85rem;
+        color: #64748b;
+        text-align: center;
+    }
+
     .btn-search-action {
         height: 42px;
         padding: 0 1.25rem;
@@ -347,9 +460,24 @@
                 </button>
             </div>
 
-            <select class="form-select supports-filter-select w-auto" id="filterSupportCompanyId" aria-label="Filter by company">
-                <option value="">All Companies</option>
-            </select>
+            <div class="company-combobox" id="supportCompanyCombobox">
+                <input type="hidden" id="selectedSupportCompanyId" value="" />
+                <div class="company-input-wrap">
+                    <i class="bi bi-building search-icon"></i>
+                    <input type="text"
+                           id="supportCompanySearchInput"
+                           placeholder="Search company (optional)..."
+                           autocomplete="off"
+                           role="combobox"
+                           aria-expanded="false"
+                           aria-autocomplete="list"
+                           aria-controls="supportCompanyDropdown" />
+                    <button type="button" class="company-clear-btn" id="clearSupportCompanyBtn" title="Clear selected company">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+                <ul class="company-dropdown" id="supportCompanyDropdown" role="listbox"></ul>
+            </div>
 
             <select class="form-select supports-filter-select w-auto" id="filterSupportStatus" aria-label="Filter by ticket status">
                 <option value="">All Statuses</option>

@@ -15,7 +15,11 @@ $(function () {
     // DOM Elements
     const $searchInput = $('#searchSupportInput');
     const $searchClearBtn = $('#supportSearchClearBtn');
-    const $companySelect = $('#filterSupportCompanyId');
+    const $companyCombobox = $('#supportCompanyCombobox');
+    const $selectedCompanyId = $('#selectedSupportCompanyId');
+    const $companySearchInput = $('#supportCompanySearchInput');
+    const $clearCompanyBtn = $('#clearSupportCompanyBtn');
+    const $companyDropdown = $('#supportCompanyDropdown');
     const $statusSelect = $('#filterSupportStatus');
     const $pageSizeSelect = $('#filterSupportPageSize');
     const $btnSearch = $('#btnSearchSupports');
@@ -39,6 +43,9 @@ $(function () {
         : null;
 
     // State
+    let companiesList = [];
+    let filteredCompanies = [];
+    let highlightedCompanyIndex = -1;
     let currentTickets = [];
     let currentPageNumber = 1;
     let currentPageSize = 10;
@@ -96,19 +103,22 @@ $(function () {
     }
 
     function getTicketStatusMeta(statusVal) {
-        const code = Number(statusVal);
-        switch (code) {
-            case 1:
-                return { label: 'Open', css: 'ticket-status-open', icon: 'bi-circle-fill' };
-            case 2:
-                return { label: 'In Progress', css: 'ticket-status-progress', icon: 'bi-hourglass-split' };
-            case 3:
-                return { label: 'Resolved', css: 'ticket-status-resolved', icon: 'bi-check-circle-fill' };
-            case 4:
-                return { label: 'Closed', css: 'ticket-status-closed', icon: 'bi-lock-fill' };
-            default:
-                return { label: code ? `Status ${code}` : 'Unknown', css: 'ticket-status-closed', icon: 'bi-question-circle' };
+        const raw = statusVal === null || statusVal === undefined ? '' : String(statusVal).trim();
+        const normalized = raw.toLowerCase().replace(/[\s_-]+/g, '');
+
+        if (normalized === '1' || normalized === 'open') {
+            return { label: 'Open', css: 'ticket-status-open', icon: 'bi-circle-fill' };
         }
+        if (normalized === '2' || normalized === 'inprogress') {
+            return { label: 'In Progress', css: 'ticket-status-progress', icon: 'bi-hourglass-split' };
+        }
+        if (normalized === '3' || normalized === 'resolved') {
+            return { label: 'Resolved', css: 'ticket-status-resolved', icon: 'bi-check-circle-fill' };
+        }
+        if (normalized === '4' || normalized === 'closed') {
+            return { label: 'Closed', css: 'ticket-status-closed', icon: 'bi-lock-fill' };
+        }
+        return { label: raw || 'Unknown', css: 'ticket-status-closed', icon: 'bi-question-circle' };
     }
 
     function renderStatusBadge(statusVal) {
@@ -134,6 +144,15 @@ $(function () {
         }
     }
 
+    function extractCompaniesArray(res) {
+        if (res && res.succeeded !== false && res.data) {
+            if (Array.isArray(res.data)) return res.data;
+            if (Array.isArray(res.data.items)) return res.data.items;
+        }
+        if (Array.isArray(res)) return res;
+        return [];
+    }
+
     function loadCompaniesDropdown() {
         $.ajax({
             url: GET_ALL_COMPANIES_URL,
@@ -142,24 +161,101 @@ $(function () {
             headers: getAuthHeaders(),
             dataType: 'json',
             success: function (res) {
-                const data = res && res.data ? res.data : res;
-                const items = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : []);
-                if (!items.length) return;
-
-                const currentVal = $companySelect.val();
-                $companySelect.find('option:not(:first)').remove();
-                items.forEach(function (c) {
-                    const id = c.id ?? c.Id;
-                    const name = c.name ?? c.Name ?? '';
-                    if (id != null && name) {
-                        $companySelect.append(`<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`);
-                    }
-                });
-                if (currentVal) {
-                    $companySelect.val(currentVal);
+                companiesList = extractCompaniesArray(res);
+                if ($companyDropdown.hasClass('show')) {
+                    renderCompanyDropdown($companySearchInput.val());
                 }
+            },
+            error: function () {
+                companiesList = [];
             }
         });
+    }
+
+    function renderCompanyDropdown(filterText) {
+        const query = (filterText || '').trim().toLowerCase();
+        filteredCompanies = companiesList.filter(function (company) {
+            const name = String(company.name ?? company.Name ?? '').toLowerCase();
+            const code = String(company.companyCode ?? company.CompanyCode ?? '').toLowerCase();
+            return !query || name.includes(query) || code.includes(query);
+        });
+
+        highlightedCompanyIndex = filteredCompanies.length > 0 ? 0 : -1;
+        $companyDropdown.empty();
+
+        if (filteredCompanies.length === 0) {
+            $companyDropdown.append('<li class="company-empty">No matching companies found</li>');
+            return;
+        }
+
+        const selectedId = String($selectedCompanyId.val() || '');
+        filteredCompanies.forEach(function (company, idx) {
+            const id = company.id ?? company.Id;
+            const name = company.name ?? company.Name ?? 'Unnamed Company';
+            const code = company.companyCode ?? company.CompanyCode ?? '';
+            const isSelected = String(id) === selectedId;
+            const isActive = idx === highlightedCompanyIndex;
+            const codeLabel = code ? `(${escapeHtml(code)})` : `#${escapeHtml(id)}`;
+
+            $companyDropdown.append(`
+                <li class="company-option ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''}"
+                    data-index="${idx}"
+                    data-id="${escapeHtml(id)}"
+                    role="option"
+                    aria-selected="${isSelected ? 'true' : 'false'}">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-building text-primary"></i>
+                        <span>${escapeHtml(name)}</span>
+                    </span>
+                    <span class="text-muted small">${codeLabel}</span>
+                </li>
+            `);
+        });
+    }
+
+    function openCompanyDropdown() {
+        renderCompanyDropdown($companySearchInput.val());
+        $companyDropdown.addClass('show');
+        $companySearchInput.attr('aria-expanded', 'true');
+    }
+
+    function closeCompanyDropdown() {
+        $companyDropdown.removeClass('show');
+        $companySearchInput.attr('aria-expanded', 'false');
+        highlightedCompanyIndex = -1;
+    }
+
+    function updateCompanyHighlight() {
+        const $options = $companyDropdown.find('.company-option');
+        $options.removeClass('active');
+        if (highlightedCompanyIndex >= 0 && highlightedCompanyIndex < $options.length) {
+            const $active = $options.eq(highlightedCompanyIndex);
+            $active.addClass('active');
+            $active[0].scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function selectCompany(company) {
+        if (!company) return;
+        const id = company.id ?? company.Id;
+        const name = company.name ?? company.Name ?? '';
+        $selectedCompanyId.val(id != null ? String(id) : '');
+        $companySearchInput.val(name);
+        $clearCompanyBtn.show();
+        closeCompanyDropdown();
+        currentPageNumber = 1;
+        loadSupports();
+    }
+
+    function clearSelectedCompany(reload) {
+        const hadSelection = String($selectedCompanyId.val() || '').length > 0;
+        $selectedCompanyId.val('');
+        $companySearchInput.val('');
+        $clearCompanyBtn.hide();
+        if (reload && hadSelection) {
+            currentPageNumber = 1;
+            loadSupports();
+        }
     }
 
     function loadSupports() {
@@ -172,7 +268,7 @@ $(function () {
 
         const searchTerm = String($searchInput.val() || '').trim();
         const ticketStatus = String($statusSelect.val() || '').trim();
-        const companyId = String($companySelect.val() || '').trim();
+        const companyId = String($selectedCompanyId.val() || '').trim();
 
         if (searchTerm) queryParams.SearchTerm = searchTerm;
         if (ticketStatus) queryParams.TicketStatus = ticketStatus;
@@ -375,9 +471,79 @@ $(function () {
         loadSupports();
     });
 
-    $companySelect.on('change', function () {
-        currentPageNumber = 1;
-        loadSupports();
+    $companySearchInput.on('focus', function () {
+        openCompanyDropdown();
+    });
+
+    $companySearchInput.on('input', function () {
+        const val = String($(this).val() || '');
+        if (val.trim().length > 0) {
+            $clearCompanyBtn.show();
+        } else {
+            $clearCompanyBtn.hide();
+            if ($selectedCompanyId.val()) {
+                $selectedCompanyId.val('');
+                currentPageNumber = 1;
+                loadSupports();
+            }
+        }
+        openCompanyDropdown();
+    });
+
+    $companySearchInput.on('keydown', function (e) {
+        const isOpen = $companyDropdown.hasClass('show');
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!isOpen) {
+                openCompanyDropdown();
+                return;
+            }
+            if (filteredCompanies.length > 0) {
+                highlightedCompanyIndex = (highlightedCompanyIndex + 1) % filteredCompanies.length;
+                updateCompanyHighlight();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) {
+                openCompanyDropdown();
+                return;
+            }
+            if (filteredCompanies.length > 0) {
+                highlightedCompanyIndex = (highlightedCompanyIndex - 1 + filteredCompanies.length) % filteredCompanies.length;
+                updateCompanyHighlight();
+            }
+        } else if (e.key === 'Enter') {
+            if (isOpen && highlightedCompanyIndex >= 0 && highlightedCompanyIndex < filteredCompanies.length) {
+                e.preventDefault();
+                selectCompany(filteredCompanies[highlightedCompanyIndex]);
+            }
+        } else if (e.key === 'Escape') {
+            if (isOpen) {
+                e.preventDefault();
+                closeCompanyDropdown();
+            }
+        }
+    });
+
+    $companyDropdown.on('mousedown', '.company-option', function (e) {
+        e.preventDefault();
+        const idx = parseInt($(this).data('index'), 10);
+        if (!Number.isNaN(idx) && filteredCompanies[idx]) {
+            selectCompany(filteredCompanies[idx]);
+        }
+    });
+
+    $clearCompanyBtn.on('click', function () {
+        clearSelectedCompany(true);
+        $companySearchInput.trigger('focus');
+        openCompanyDropdown();
+    });
+
+    $(document).on('click', function (e) {
+        if (!$companyCombobox.is(e.target) && $companyCombobox.has(e.target).length === 0) {
+            closeCompanyDropdown();
+        }
     });
 
     $statusSelect.on('change', function () {
@@ -401,7 +567,8 @@ $(function () {
         clearTimeout(searchDebounceTimer);
         $searchInput.val('');
         $searchClearBtn.hide();
-        $companySelect.val('');
+        clearSelectedCompany(false);
+        closeCompanyDropdown();
         $statusSelect.val('');
         $pageSizeSelect.val('10');
         currentPageSize = 10;
