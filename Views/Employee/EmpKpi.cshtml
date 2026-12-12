@@ -270,6 +270,7 @@
                         <th class="text-center" style="width: 90px;">Rejected</th>
                         <th class="text-center" style="width: 100px;">Completed</th>
                         <th style="min-width: 145px;">Completion Rate</th>
+                        <th class="text-end" style="width: 110px;">Pending %</th>
                         <th class="text-end" style="width: 110px;">Approval %</th>
                         <th class="text-end" style="width: 110px;">Rejection %</th>
                         <th class="text-end" style="width: 80px;">Action</th>
@@ -409,6 +410,10 @@
                 </div>
 
                 <div class="p-3 rounded-3 bg-light border text-start small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Pending Approval Rate</span>
+                        <strong id="modalEmpKpiPendingRate">0%</strong>
+                    </div>
                     <div class="d-flex justify-content-between mb-1">
                         <span class="text-muted">Approval Rate</span>
                         <strong id="modalEmpKpiApprovalRate">0%</strong>

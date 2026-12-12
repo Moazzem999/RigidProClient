@@ -176,6 +176,7 @@ $(function () {
             const completed = Number(item.completedCount) || 0;
 
             const completionPct = clampPercent(item.completionRate);
+            const pendingPct = clampPercent(item.pendingApprovalRate);
             const approvalPct = clampPercent(item.approvalRate);
             const rejectionPct = clampPercent(item.rejectionRate);
             const meta = getCompletionMeta(completionPct, total);
@@ -214,6 +215,7 @@ $(function () {
                             <span class="small fw-bold text-dark text-nowrap">${formatPercent(completionPct)}</span>
                         </div>
                     </td>
+                    <td class="text-end fw-semibold text-warning-emphasis">${formatPercent(pendingPct)}</td>
                     <td class="text-end fw-semibold text-primary">${formatPercent(approvalPct)}</td>
                     <td class="text-end fw-semibold text-danger">${formatPercent(rejectionPct)}</td>
                     <td class="text-end">
@@ -287,6 +289,7 @@ $(function () {
 
         const total = Number(item.totalTasks) || 0;
         const completionPct = clampPercent(item.completionRate);
+        const pendingPct = clampPercent(item.pendingApprovalRate);
         const approvalPct = clampPercent(item.approvalRate);
         const rejectionPct = clampPercent(item.rejectionRate);
         const meta = getCompletionMeta(completionPct, total);
@@ -332,6 +335,7 @@ $(function () {
         $('#modalEmpKpiRejected').text((Number(item.rejectedCount) || 0).toLocaleString());
         $('#modalEmpKpiCompleted').text((Number(item.completedCount) || 0).toLocaleString());
 
+        $('#modalEmpKpiPendingRate').text(formatPercent(pendingPct));
         $('#modalEmpKpiApprovalRate').text(formatPercent(approvalPct));
         $('#modalEmpKpiRejectionRate').text(formatPercent(rejectionPct));
         $('#modalEmpKpiCompletionRate').text(formatPercent(completionPct));
