@@ -57,9 +57,13 @@
             <a asp-controller="Dashboard" asp-action="Index" class="sidebar-brand text-decoration-none p-0 m-0">
                 @if (isSuperAdminLayout)
                 {
-                    <h4 class="brand-title m-0">
-                        <span class="text-primary-blue">RigidPro</span> <span class="text-white-heading">Soft</span>
-                    </h4>
+                    <div class="d-inline-flex align-items-center bg-white rounded-3 px-2 py-1 shadow-sm">
+                        <img src="~/images/rigidpro-logo.png"
+                             alt="RigidPro Soft"
+                             class="img-fluid d-block"
+                             style="max-height: 28px; width: auto; object-fit: contain;"
+                             onerror="this.src='/images/logo.png';" />
+                    </div>
                 }
                 else
                 {
