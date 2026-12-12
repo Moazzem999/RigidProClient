@@ -649,8 +649,6 @@ $(function () {
 
         $('#modalTaskCreatedOn').text(formatDateTime(task.createdOn));
         $('#modalTaskUpdatedOn').text(formatDateTime(task.updatedOn));
-        $('#modalTaskCreatedBy').text(task.createdBy != null ? `#${task.createdBy}` : '—');
-        $('#modalTaskUpdatedBy').text(task.updatedBy != null ? `#${task.updatedBy}` : '—');
         $('#modalTaskApprovedBy').text(task.approvedByName || (task.approvedBy != null ? `#${task.approvedBy}` : '—'));
         $('#modalTaskApprovedOn').text(formatDateTime(task.approvedOn));
 
