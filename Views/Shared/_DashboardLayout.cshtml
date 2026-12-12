@@ -315,26 +315,26 @@
         @if (!isSuperAdminLayout)
         {
             <div class="sidebar-footer" id="sidebarFooter">
-                <div class="d-flex align-items-center justify-content-between gap-2 sidebar-footer-row">
-                    <div class="sidebar-footer-brand">
+                <div class="d-flex flex-column gap-2 sidebar-footer-row">
+                    <div class="d-flex align-items-center justify-content-between gap-2 w-100">
                         <span class="sidebar-footer-label">Powered by</span>
-                        <div class="d-inline-flex align-items-center bg-white rounded-2 px-2 py-1 mt-1 shadow-sm" style="max-width: 145px;">
-                            <img src="~/images/rigidpro-logo.png"
-                                 alt="RigidPro Soft"
-                                 class="img-fluid d-block"
-                                 style="max-height: 24px; width: auto; object-fit: contain;"
-                                 onerror="this.src='/images/logo.png';" />
-                        </div>
+                        <button type="button"
+                                class="btn sidebar-support-btn"
+                                id="openSupportTicketBtn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#createSupportTicketModal"
+                                title="Create Support Ticket"
+                                aria-label="Create Support Ticket">
+                            <i class="bi bi-headset"></i>
+                        </button>
                     </div>
-                    <button type="button"
-                            class="btn sidebar-support-btn"
-                            id="openSupportTicketBtn"
-                            data-bs-toggle="modal"
-                            data-bs-target="#createSupportTicketModal"
-                            title="Create Support Ticket"
-                            aria-label="Create Support Ticket">
-                        <i class="bi bi-headset"></i>
-                    </button>
+                    <div class="d-flex align-items-center justify-content-center bg-white rounded-3 px-3 py-2 shadow-sm w-100">
+                        <img src="~/images/rigidpro-logo.png"
+                             alt="RigidPro Soft"
+                             class="img-fluid d-block"
+                             style="max-height: 36px; width: auto; object-fit: contain;"
+                             onerror="this.src='/images/logo.png';" />
+                    </div>
                 </div>
             </div>
         }
