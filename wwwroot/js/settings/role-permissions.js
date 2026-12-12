@@ -760,8 +760,11 @@ $(function () {
 
         const displayStyle = isHiddenChild ? 'style="display: none;"' : '';
 
+        const allChecked = isView && isInsert && isModify && isDelete && isReport && isApproval;
+
         const actionCheckboxesHtml = isParentRow
             ? `<td class="text-center"></td>
+               <td class="text-center"></td>
                <td class="text-center"></td>
                <td class="text-center"></td>
                <td class="text-center"></td>
@@ -780,6 +783,14 @@ $(function () {
                </td>
                <td class="text-center">
                    <input type="checkbox" class="form-check-input perm-checkbox perm-approval" data-menu-id="${menu.id}" ${isApproval ? 'checked' : ''} />
+               </td>
+               <td class="text-center">
+                   <button type="button"
+                           class="btn btn-sm ${allChecked ? 'btn-primary' : 'btn-outline-primary'} roleperm-row-select-btn"
+                           data-menu-id="${menu.id}"
+                           title="${allChecked ? 'Unselect all permissions in this row' : 'Select all permissions in this row'}">
+                       ${allChecked ? 'Unselect' : 'Select All'}
+                   </button>
                </td>`;
 
         const permId = perm && perm.id ? perm.id : 0;
@@ -877,6 +888,40 @@ $(function () {
         }
     });
 
+    function syncRowSelectAllBtn($row) {
+        const $btn = $row.find('.roleperm-row-select-btn');
+        if (!$btn.length) return;
+        const total = $row.find('.perm-checkbox').length;
+        const checked = $row.find('.perm-checkbox:checked').length;
+        const allChecked = total > 0 && total === checked;
+        $btn
+            .toggleClass('btn-primary', allChecked)
+            .toggleClass('btn-outline-primary', !allChecked)
+            .text(allChecked ? 'Unselect' : 'Select All')
+            .attr('title', allChecked ? 'Unselect all permissions in this row' : 'Select all permissions in this row');
+    }
+
+    function syncParentViewFromChildren(parentId) {
+        if (!parentId) return;
+        const anyChildChecked = $tableBody
+            .find(`tr.roleperm-child-row[data-parent-id="${parentId}"] .perm-checkbox:checked`)
+            .length > 0;
+
+        $tableBody
+            .find(`tr.roleperm-parent-row[data-menu-id="${parentId}"] .perm-view`)
+            .prop('checked', anyChildChecked);
+    }
+
+    // Per-submenu row Select All / Unselect button
+    $(document).on('click', '.roleperm-row-select-btn', function () {
+        const $row = $(this).closest('tr');
+        const shouldCheck = $row.find('.perm-checkbox:not(:checked)').length > 0;
+        $row.find('.perm-checkbox').prop('checked', shouldCheck);
+        syncRowSelectAllBtn($row);
+        syncParentViewFromChildren($row.data('parent-id'));
+        syncSelectAllCheckbox();
+    });
+
     // Sync submenu checkboxes (IsView <-> other permissions) and parent menu IsView
     $(document).on('change', 'tr.roleperm-child-row .perm-checkbox', function () {
         const $target = $(this);
@@ -884,23 +929,14 @@ $(function () {
 
         if ($target.hasClass('perm-view')) {
             if (!$target.is(':checked')) {
-                $childRow.find('.perm-insert, .perm-modify, .perm-delete, .perm-report').prop('checked', false);
+                $childRow.find('.perm-insert, .perm-modify, .perm-delete, .perm-report, .perm-approval').prop('checked', false);
             }
         } else if ($target.is(':checked')) {
             $childRow.find('.perm-view').prop('checked', true);
         }
 
-        const parentId = $childRow.data('parent-id');
-        if (parentId) {
-            const anyChildChecked = $tableBody
-                .find(`tr.roleperm-child-row[data-parent-id="${parentId}"] .perm-checkbox:checked`)
-                .length > 0;
-
-            $tableBody
-                .find(`tr.roleperm-parent-row[data-menu-id="${parentId}"] .perm-view`)
-                .prop('checked', anyChildChecked);
-        }
-
+        syncRowSelectAllBtn($childRow);
+        syncParentViewFromChildren($childRow.data('parent-id'));
         syncSelectAllCheckbox();
     });
 
@@ -911,9 +947,11 @@ $(function () {
         const parentId = $(this).closest('tr.roleperm-parent-row').data('menu-id');
         if (!parentId) return;
 
-        $tableBody
-            .find(`tr.roleperm-child-row[data-parent-id="${parentId}"] .perm-checkbox`)
-            .prop('checked', false);
+        const $children = $tableBody.find(`tr.roleperm-child-row[data-parent-id="${parentId}"]`);
+        $children.find('.perm-checkbox').prop('checked', false);
+        $children.each(function () {
+            syncRowSelectAllBtn($(this));
+        });
 
         syncSelectAllCheckbox();
     });
@@ -923,9 +961,13 @@ $(function () {
         const isChecked = $(this).is(':checked');
         $(this).prop('indeterminate', false);
         $tableBody.find('.perm-checkbox').prop('checked', isChecked);
+        $tableBody.find('tr').each(function () {
+            syncRowSelectAllBtn($(this));
+        });
     });
 
     $(document).on('change', '#rolePermissionsTableBody .perm-checkbox', function () {
+        syncRowSelectAllBtn($(this).closest('tr'));
         syncSelectAllCheckbox();
     });
 
