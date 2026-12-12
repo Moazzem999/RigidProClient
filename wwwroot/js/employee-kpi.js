@@ -166,6 +166,7 @@ $(function () {
         const totalTasks = Number(data.totalTasks) || 0;
         const completionRate = clampPercent(data.completionRate);
         const approvalRate = clampPercent(data.approvalRate);
+        const pendingApprovalRate = clampPercent(data.pendingApprovalRate);
         const rejectionRate = clampPercent(data.rejectionRate);
 
         const meta = getCompletionMeta(completionRate, totalTasks);
@@ -192,10 +193,12 @@ $(function () {
 
         $('#kpiCompletionRateVal').text(formatPercent(completionRate));
         $('#kpiApprovalRateVal').text(formatPercent(approvalRate));
+        $('#kpiPendingRateVal').text(formatPercent(pendingApprovalRate));
         $('#kpiRejectionRateVal').text(formatPercent(rejectionRate));
 
         $('#kpiCompletionRateBar').css('width', `${completionRate}%`);
         $('#kpiApprovalRateBar').css('width', `${approvalRate}%`);
+        $('#kpiPendingRateBar').css('width', `${pendingApprovalRate}%`);
         $('#kpiRejectionRateBar').css('width', `${rejectionRate}%`);
 
         showViewState('content');

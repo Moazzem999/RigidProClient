@@ -313,6 +313,7 @@
 
     .kpi-progress-fill.fill-completion { background: linear-gradient(90deg, #16a34a, #4ade80); }
     .kpi-progress-fill.fill-approval { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .kpi-progress-fill.fill-pending { background: linear-gradient(90deg, #d97706, #fbbf24); }
     .kpi-progress-fill.fill-rejection { background: linear-gradient(90deg, #dc2626, #f87171); }
 
     @@media (max-width: 1199.98px) {
@@ -474,6 +475,18 @@
                     </div>
                     <div class="kpi-progress-track">
                         <div class="kpi-progress-fill fill-approval" id="kpiApprovalRateBar"></div>
+                    </div>
+                </div>
+
+                <div class="kpi-rate-item">
+                    <div class="kpi-rate-header">
+                        <span class="kpi-rate-name">
+                            <i class="bi bi-hourglass-split text-warning"></i> Pending Approval Rate
+                        </span>
+                        <span class="kpi-rate-pct" id="kpiPendingRateVal">0%</span>
+                    </div>
+                    <div class="kpi-progress-track">
+                        <div class="kpi-progress-fill fill-pending" id="kpiPendingRateBar"></div>
                     </div>
                 </div>
 
