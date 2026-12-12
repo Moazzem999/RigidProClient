@@ -252,7 +252,7 @@ else
                 <span class="overview-card-hint" id="pendingApprovalTaskCountStatus">
                     <i class="bi bi-clock"></i> Awaiting review
                 </span>
-                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-pending">
+                <a asp-controller="Employee" asp-action="Tasks" asp-route-taskStatus="1" class="overview-card-link link-pending">
                     View Tasks <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
@@ -273,7 +273,7 @@ else
                 <span class="overview-card-hint" id="approvedTaskCountStatus">
                     <i class="bi bi-play-circle"></i> Ready to start
                 </span>
-                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-approved">
+                <a asp-controller="Employee" asp-action="Tasks" asp-route-taskStatus="2" class="overview-card-link link-approved">
                     View Tasks <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
@@ -294,7 +294,7 @@ else
                 <span class="overview-card-hint" id="rejectedTaskCountStatus">
                     <i class="bi bi-slash-circle"></i> Declined tasks
                 </span>
-                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-rejected">
+                <a asp-controller="Employee" asp-action="Tasks" asp-route-taskStatus="3" class="overview-card-link link-rejected">
                     View Tasks <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
@@ -315,7 +315,7 @@ else
                 <span class="overview-card-hint" id="completedTaskCountStatus">
                     <i class="bi bi-award"></i> Finished tasks
                 </span>
-                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-completed">
+                <a asp-controller="Employee" asp-action="Tasks" asp-route-taskStatus="4" class="overview-card-link link-completed">
                     View Tasks <i class="bi bi-arrow-right"></i>
                 </a>
             </div>

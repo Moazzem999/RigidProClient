@@ -71,7 +71,9 @@ $(function () {
     let currentPageNumber = 1;
     let currentPageSize = 10;
     let currentSearchTerm = '';
-    let currentTaskStatus = '';
+    const urlParams = new URLSearchParams(window.location.search);
+    let pendingInitialTaskStatus = (urlParams.get('taskStatus') || '').trim();
+    let currentTaskStatus = pendingInitialTaskStatus;
     let currentTotalCount = 0;
     let currentTotalPages = 1;
     let hasPreviousPage = false;
@@ -288,6 +290,16 @@ $(function () {
 
             taskStatusMap = updatedMap;
             $taskStatusFilter.html(filterOptionsHtml.join(''));
+            if (pendingInitialTaskStatus !== '') {
+                const safeVal = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+                    ? CSS.escape(pendingInitialTaskStatus)
+                    : pendingInitialTaskStatus.replace(/"/g, '\\"');
+                if ($taskStatusFilter.find(`option[value="${safeVal}"]`).length) {
+                    $taskStatusFilter.val(pendingInitialTaskStatus);
+                    currentTaskStatus = pendingInitialTaskStatus;
+                }
+                pendingInitialTaskStatus = '';
+            }
             if (formOptionsHtml.length) {
                 $('#taskFormStatus').html(formOptionsHtml.join(''));
                 applyTaskStatusApprovalRestrictions();
@@ -350,7 +362,8 @@ $(function () {
         currentPageNumber = pageNumber;
         const searchTerm = ($searchInput.val() || '').trim();
         currentSearchTerm = searchTerm;
-        currentTaskStatus = ($taskStatusFilter.val() || '').trim();
+        const selectedStatus = ($taskStatusFilter.val() || '').trim();
+        currentTaskStatus = selectedStatus !== '' ? selectedStatus : pendingInitialTaskStatus;
         currentPageSize = parseInt($pageSizeSelect.val(), 10) || 10;
 
         if (searchTerm.length > 0) {
@@ -983,6 +996,7 @@ $(function () {
     });
 
     $taskStatusFilter.on('change', function () {
+        pendingInitialTaskStatus = '';
         fetchTasks(1);
     });
 
