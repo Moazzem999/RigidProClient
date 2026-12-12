@@ -1,0 +1,436 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "All Employee KPI";
+    var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+}
+
+<style>
+    .emp-kpi-filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem;
+        background: #ffffff;
+        border: 1px solid var(--dash-card-border, #e2e8f0);
+        border-radius: 12px;
+        padding: 0.5rem 0.85rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .emp-kpi-filter-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .emp-kpi-filter-group label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #64748b;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .emp-kpi-filter-group input[type="date"] {
+        font-size: 0.82rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.28rem 0.55rem;
+        color: #0f172a;
+        background: #f8fafc;
+    }
+
+    .emp-kpi-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid #e2e8f0;
+        flex-shrink: 0;
+    }
+
+    .emp-kpi-avatar-fallback {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+        color: #0369a1;
+        font-weight: 700;
+        font-size: 0.82rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 2px solid #e2e8f0;
+    }
+
+    .emp-kpi-rate-cell {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 115px;
+    }
+
+    .emp-kpi-mini-track {
+        flex: 1;
+        height: 7px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        overflow: hidden;
+        min-width: 55px;
+    }
+
+    .emp-kpi-mini-fill {
+        height: 100%;
+        border-radius: 999px;
+    }
+
+    .employee-actions-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.4rem;
+    }
+
+    .btn-action-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        background-color: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        padding: 0;
+    }
+
+    .btn-action-icon.btn-action-view {
+        border: 1.5px solid #93c5fd;
+        color: #2563eb;
+    }
+
+    .btn-action-icon.btn-action-view:hover {
+        background-color: #eff6ff;
+        border-color: #60a5fa;
+        color: #1d4ed8;
+        transform: translateY(-1px);
+    }
+
+    /* Modal Ring */
+    .emp-kpi-modal-ring-wrapper {
+        position: relative;
+        width: 156px;
+        height: 156px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 0.85rem auto;
+    }
+
+    .emp-kpi-modal-ring-svg {
+        position: absolute;
+        inset: 0;
+        width: 156px;
+        height: 156px;
+        transform: rotate(-90deg);
+    }
+
+    .emp-kpi-modal-ring-track {
+        fill: none;
+        stroke: #e2e8f0;
+        stroke-width: 10;
+    }
+
+    .emp-kpi-modal-ring-progress {
+        fill: none;
+        stroke: #2f8510;
+        stroke-width: 10;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.55s ease, stroke 0.3s ease;
+    }
+
+    .emp-kpi-modal-avatar-frame {
+        width: 122px;
+        height: 122px;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #f1f5f9;
+        border: 3px solid #ffffff;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1;
+    }
+
+    .emp-kpi-modal-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .emp-kpi-modal-avatar-fallback {
+        font-size: 2.1rem;
+        font-weight: 700;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 100%);
+    }
+</style>
+
+<div id="empKpiContainer" data-api-base-url="@apiBaseUrl">
+    <!-- Page Header -->
+    <div class="dashboard-heading-area d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb" class="mb-1">
+                <ol class="breadcrumb mb-0 small">
+                    <li class="breadcrumb-item text-muted">HRM</li>
+                    <li class="breadcrumb-item active fw-semibold" aria-current="page">Employee KPI</li>
+                </ol>
+            </nav>
+            <h1 class="dashboard-title mb-1">All Employee KPI</h1>
+            <p class="dashboard-subtitle mb-0">Monitor task completion, approval, and rejection performance across employees.</p>
+        </div>
+
+        <form id="empKpiDateFilterForm" class="emp-kpi-filter-bar">
+            <div class="emp-kpi-filter-group">
+                <label for="empKpiFromDate">From</label>
+                <input type="date" id="empKpiFromDate" />
+            </div>
+            <div class="emp-kpi-filter-group">
+                <label for="empKpiToDate">To</label>
+                <input type="date" id="empKpiToDate" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3 d-inline-flex align-items-center gap-1" id="btnApplyEmpKpiFilter">
+                <i class="bi bi-funnel"></i>
+                <span>Apply</span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-2" id="btnResetEmpKpiFilter" title="Reset to current month">
+                <i class="bi bi-arrow-clockwise refresh-icon"></i>
+            </button>
+        </form>
+    </div>
+
+    <!-- Main Table Card -->
+    <div class="dash-table-card">
+        <!-- Card Header Toolbar -->
+        <div class="dash-card-header">
+            <div class="dash-card-header-left">
+                <div class="dash-header-icon">
+                    <i class="bi bi-bar-chart-line-fill"></i>
+                </div>
+                <div>
+                    <h2 class="dash-card-title">Employee KPI Summary</h2>
+                    <p class="dash-card-subtitle">Task counts and performance rates per employee</p>
+                </div>
+            </div>
+
+            <!-- Toolbar Controls -->
+            <div class="dash-toolbar-controls">
+                <div class="dash-search-group">
+                    <i class="bi bi-search dash-search-icon"></i>
+                    <input type="text"
+                           class="dash-search-input"
+                           id="empKpiSearchInput"
+                           placeholder="Search employee name, code..."
+                           autocomplete="off" />
+                    <button type="button" class="dash-search-clear" id="empKpiSearchClear" title="Clear search">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <label for="empKpiPageSizeSelect" class="small text-muted text-nowrap d-none d-sm-inline">Show:</label>
+                    <select id="empKpiPageSizeSelect" class="form-select form-select-sm" style="width: 80px; border-radius: 8px;">
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table Responsive Container -->
+        <div class="table-responsive dash-table-responsive">
+            <table class="table dash-custom-table" id="empKpiTable">
+                <thead>
+                    <tr>
+                        <th style="min-width: 220px;">Employee</th>
+                        <th class="text-center" style="width: 80px;">Total</th>
+                        <th class="text-center" style="width: 90px;">Pending</th>
+                        <th class="text-center" style="width: 95px;">Approved</th>
+                        <th class="text-center" style="width: 90px;">Rejected</th>
+                        <th class="text-center" style="width: 100px;">Completed</th>
+                        <th style="min-width: 145px;">Completion Rate</th>
+                        <th class="text-end" style="width: 110px;">Approval %</th>
+                        <th class="text-end" style="width: 110px;">Rejection %</th>
+                        <th class="text-end" style="width: 80px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="empKpiTableBody">
+                    <!-- Dynamic rows populated via employee-emp-kpi.js -->
+                </tbody>
+            </table>
+
+            <!-- Loading State -->
+            <div id="empKpiLoadingState" class="dash-table-state-box">
+                <div class="dash-state-icon-circle icon-loading">
+                    <div class="spinner-border text-primary" role="status" style="width: 2rem; height: 2rem;">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <h3 class="dash-state-title">Loading Employee KPIs...</h3>
+                <p class="dash-state-desc">Connecting to the server and retrieving employee KPI records.</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empKpiEmptyState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-empty">
+                    <i class="bi bi-bar-chart"></i>
+                </div>
+                <h3 class="dash-state-title">No KPI Records Found</h3>
+                <p class="dash-state-desc">There are currently no employee KPI records for the selected filters.</p>
+            </div>
+
+            <!-- No Search Results State -->
+            <div id="empKpiNoResultsState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-empty">
+                    <i class="bi bi-search"></i>
+                </div>
+                <h3 class="dash-state-title">No Matching Employees</h3>
+                <p class="dash-state-desc">No employee KPI records matched your search query. Try another keyword or clear search.</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="empKpiErrorState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-error">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                </div>
+                <h3 class="dash-state-title">Unable to Retrieve KPIs</h3>
+                <p class="dash-state-desc" id="empKpiErrorMessageText">An unexpected error occurred while communicating with the server.</p>
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-3 px-3 py-2 mt-2" id="btnRetryEmpKpi">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Try Again
+                </button>
+            </div>
+        </div>
+
+        <!-- Card Footer Toolbar with Pagination -->
+        <div class="dash-card-footer">
+            <div class="d-flex align-items-center">
+                <span id="empKpiTableCountSummary" class="table-count-text">Showing 0 to 0 of 0 entries</span>
+            </div>
+            <nav id="empKpiPaginationNav" aria-label="Employee KPI navigation">
+                <ul class="pagination pagination-custom mb-0" id="empKpiPaginationUl">
+                    <!-- Populated via employee-emp-kpi.js -->
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- Employee KPI Preview Modal -->
+<div class="modal fade" id="empKpiDetailModal" tabindex="-1" aria-labelledby="empKpiDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom px-4 py-3 bg-light">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-person-badge text-primary fs-5"></i>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="empKpiDetailModalLabel">Employee KPI Details</h5>
+                        <small class="text-muted" id="modalEmpKpiSub">—</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body p-4 text-center">
+                <div class="emp-kpi-modal-ring-wrapper">
+                    <svg class="emp-kpi-modal-ring-svg" viewBox="0 0 156 156" aria-hidden="true">
+                        <circle class="emp-kpi-modal-ring-track" cx="78" cy="78" r="68"></circle>
+                        <circle class="emp-kpi-modal-ring-progress" id="modalEmpKpiRing" cx="78" cy="78" r="68"
+                                stroke-dasharray="427.26" stroke-dashoffset="427.26"></circle>
+                    </svg>
+                    <div class="emp-kpi-modal-avatar-frame">
+                        <img id="modalEmpKpiAvatar" class="emp-kpi-modal-avatar-img d-none" alt="Employee Photo" />
+                        <div id="modalEmpKpiAvatarFallback" class="emp-kpi-modal-avatar-fallback">
+                            <i class="bi bi-person"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-muted small fw-medium mb-1">
+                    <span id="modalEmpKpiCompletionPct">0%</span> complete
+                </div>
+                <h4 class="fw-bold mb-1" id="modalEmpKpiHeadline">—</h4>
+                <div class="mb-3">
+                    <span class="fw-semibold text-dark" id="modalEmpKpiName">—</span>
+                    <span class="badge bg-primary-subtle text-primary rounded-pill ms-1" id="modalEmpKpiCode">—</span>
+                </div>
+
+                <div class="row g-2 text-start mb-3">
+                    <div class="col-6 col-sm-4">
+                        <div class="p-2 rounded-3 bg-light border text-center">
+                            <div class="small text-muted">Total</div>
+                            <div class="fw-bold fs-5" id="modalEmpKpiTotal">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="p-2 rounded-3 bg-warning-subtle border border-warning-subtle text-center">
+                            <div class="small text-warning-emphasis">Pending</div>
+                            <div class="fw-bold fs-5 text-warning-emphasis" id="modalEmpKpiPending">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="p-2 rounded-3 bg-primary-subtle border border-primary-subtle text-center">
+                            <div class="small text-primary">Approved</div>
+                            <div class="fw-bold fs-5 text-primary" id="modalEmpKpiApproved">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-6">
+                        <div class="p-2 rounded-3 bg-danger-subtle border border-danger-subtle text-center">
+                            <div class="small text-danger">Rejected</div>
+                            <div class="fw-bold fs-5 text-danger" id="modalEmpKpiRejected">0</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <div class="p-2 rounded-3 bg-success-subtle border border-success-subtle text-center">
+                            <div class="small text-success">Completed</div>
+                            <div class="fw-bold fs-5 text-success" id="modalEmpKpiCompleted">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border text-start small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Approval Rate</span>
+                        <strong id="modalEmpKpiApprovalRate">0%</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Rejection Rate</span>
+                        <strong id="modalEmpKpiRejectionRate">0%</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Completion Rate</span>
+                        <strong id="modalEmpKpiCompletionRate">0%</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light border-top px-4 py-2 d-flex justify-content-end">
+                <button type="button" class="btn btn-secondary btn-sm rounded-3 px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/employee-emp-kpi.js" asp-append-version="true"></script>
+}
