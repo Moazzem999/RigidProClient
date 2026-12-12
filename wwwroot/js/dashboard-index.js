@@ -2,8 +2,10 @@
  * Rigid Pro Soft - Dashboard Overview (dashboard-index.js)
  * -------------------------------------------------------------------
  * Loads tenant-scoped summary metric cards from:
- * - {ApiBaseUrl}/api/Dashboard/GetEmployeeCount
- * - {ApiBaseUrl}/api/Dashboard/GetScheduledTaskCount
+ * - {ApiBaseUrl}/api/Dashboard/GetPendingApprovalTaskCount
+ * - {ApiBaseUrl}/api/Dashboard/GetApprovedTaskCount
+ * - {ApiBaseUrl}/api/Dashboard/GetRejectedTaskCount
+ * - {ApiBaseUrl}/api/Dashboard/GetCompletedTaskCount
  */
 
 $(function () {
@@ -25,13 +27,32 @@ $(function () {
         apiBaseUrl = apiBaseUrl.replace('http://localhost:', 'https://localhost:');
     }
 
-    const EMPLOYEE_COUNT_URL = `${apiBaseUrl}/api/Dashboard/GetEmployeeCount`;
-    const SCHEDULED_TASK_COUNT_URL = `${apiBaseUrl}/api/Dashboard/GetScheduledTaskCount`;
-
-    const $employeeValue = $('#employeeCountValue');
-    const $employeeStatus = $('#employeeCountStatus');
-    const $taskValue = $('#scheduledTaskCountValue');
-    const $taskStatus = $('#scheduledTaskCountStatus');
+    const metricConfigs = [
+        {
+            url: `${apiBaseUrl}/api/Dashboard/GetPendingApprovalTaskCount`,
+            $value: $('#pendingApprovalTaskCountValue'),
+            $status: $('#pendingApprovalTaskCountStatus'),
+            defaultStatusHtml: '<i class="bi bi-clock"></i> Awaiting review'
+        },
+        {
+            url: `${apiBaseUrl}/api/Dashboard/GetApprovedTaskCount`,
+            $value: $('#approvedTaskCountValue'),
+            $status: $('#approvedTaskCountStatus'),
+            defaultStatusHtml: '<i class="bi bi-play-circle"></i> Ready for execution'
+        },
+        {
+            url: `${apiBaseUrl}/api/Dashboard/GetRejectedTaskCount`,
+            $value: $('#rejectedTaskCountValue'),
+            $status: $('#rejectedTaskCountStatus'),
+            defaultStatusHtml: '<i class="bi bi-slash-circle"></i> Declined tasks'
+        },
+        {
+            url: `${apiBaseUrl}/api/Dashboard/GetCompletedTaskCount`,
+            $value: $('#completedTaskCountValue'),
+            $status: $('#completedTaskCountStatus'),
+            defaultStatusHtml: '<i class="bi bi-award"></i> Finished tasks'
+        }
+    ];
     const $refreshBtn = $('#btnRefreshOverview');
 
     function getAuthToken() {
@@ -112,20 +133,11 @@ $(function () {
         $refreshBtn.prop('disabled', true);
         $refreshBtn.find('.refresh-icon').addClass('spin-animation');
 
-        $.when(
-            fetchMetric(
-                EMPLOYEE_COUNT_URL,
-                $employeeValue,
-                $employeeStatus,
-                '<i class="bi bi-person-badge"></i> Active team members'
-            ),
-            fetchMetric(
-                SCHEDULED_TASK_COUNT_URL,
-                $taskValue,
-                $taskStatus,
-                '<i class="bi bi-clock-history"></i> Assigned &amp; scheduled'
-            )
-        ).always(function () {
+        const requests = metricConfigs.map(function (cfg) {
+            return fetchMetric(cfg.url, cfg.$value, cfg.$status, cfg.defaultStatusHtml);
+        });
+
+        $.when.apply($, requests).always(function () {
             $refreshBtn.prop('disabled', false);
             $refreshBtn.find('.refresh-icon').removeClass('spin-animation');
         });

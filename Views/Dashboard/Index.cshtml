@@ -18,9 +18,8 @@ else
 <style>
     .overview-cards-grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1.5rem;
-        max-width: 920px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1.25rem;
         margin-bottom: 2.5rem;
     }
 
@@ -49,11 +48,19 @@ else
         border-radius: 18px 18px 0 0;
     }
 
-    .overview-stat-card.card-employees::before {
+    .overview-stat-card.card-pending::before {
+        background: linear-gradient(90deg, #d97706, #fbbf24);
+    }
+
+    .overview-stat-card.card-approved::before {
         background: linear-gradient(90deg, #0284c7, #38bdf8);
     }
 
-    .overview-stat-card.card-tasks::before {
+    .overview-stat-card.card-rejected::before {
+        background: linear-gradient(90deg, #dc2626, #f87171);
+    }
+
+    .overview-stat-card.card-completed::before {
         background: linear-gradient(90deg, #16a34a, #4ade80);
     }
 
@@ -120,13 +127,25 @@ else
         flex-shrink: 0;
     }
 
-    .overview-icon-badge.icon-employees {
+    .overview-icon-badge.icon-pending {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        color: #d97706;
+        box-shadow: 0 6px 14px rgba(217, 119, 6, 0.14);
+    }
+
+    .overview-icon-badge.icon-approved {
         background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
         color: #0284c7;
         box-shadow: 0 6px 14px rgba(2, 132, 199, 0.14);
     }
 
-    .overview-icon-badge.icon-tasks {
+    .overview-icon-badge.icon-rejected {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        color: #dc2626;
+        box-shadow: 0 6px 14px rgba(220, 38, 38, 0.14);
+    }
+
+    .overview-icon-badge.icon-completed {
         background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
         color: #16a34a;
         box-shadow: 0 6px 14px rgba(22, 163, 74, 0.14);
@@ -157,11 +176,19 @@ else
         transition: gap 0.18s ease, opacity 0.18s ease;
     }
 
-    .overview-card-link.link-employees {
+    .overview-card-link.link-pending {
+        color: #d97706;
+    }
+
+    .overview-card-link.link-approved {
         color: #0284c7;
     }
 
-    .overview-card-link.link-tasks {
+    .overview-card-link.link-rejected {
+        color: #dc2626;
+    }
+
+    .overview-card-link.link-completed {
         color: #16a34a;
     }
 
@@ -170,7 +197,13 @@ else
         opacity: 0.85;
     }
 
-    @@media (max-width: 767.98px) {
+    @@media (max-width: 1199.98px) {
+        .overview-cards-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 575.98px) {
         .overview-cards-grid {
             grid-template-columns: 1fr;
         }
@@ -194,43 +227,85 @@ else
 
     <!-- Key Metric Overview Cards -->
     <div class="overview-cards-grid">
-        <!-- 1. Total Employees -->
-        <div class="overview-stat-card card-employees">
+        <!-- 1. Pending Approval Tasks -->
+        <div class="overview-stat-card card-pending">
             <div class="overview-card-top">
                 <div class="overview-card-meta">
-                    <span class="overview-card-label">Total Employees</span>
-                    <h2 class="overview-card-value is-loading" id="employeeCountValue" aria-live="polite"></h2>
+                    <span class="overview-card-label">Pending Approval</span>
+                    <h2 class="overview-card-value is-loading" id="pendingApprovalTaskCountValue" aria-live="polite"></h2>
                 </div>
-                <div class="overview-icon-badge icon-employees">
-                    <i class="bi bi-people-fill"></i>
+                <div class="overview-icon-badge icon-pending">
+                    <i class="bi bi-hourglass-split"></i>
                 </div>
             </div>
             <div class="overview-card-footer">
-                <span class="overview-card-hint" id="employeeCountStatus">
-                    <i class="bi bi-person-badge"></i> Active team members
+                <span class="overview-card-hint" id="pendingApprovalTaskCountStatus">
+                    <i class="bi bi-clock"></i> Awaiting review
                 </span>
-                <a asp-controller="Employee" asp-action="List" class="overview-card-link link-employees">
-                    View Employees <i class="bi bi-arrow-right"></i>
+                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-pending">
+                    View Tasks <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
         </div>
 
-        <!-- 2. Scheduled Tasks -->
-        <div class="overview-stat-card card-tasks">
+        <!-- 2. Approved Tasks -->
+        <div class="overview-stat-card card-approved">
             <div class="overview-card-top">
                 <div class="overview-card-meta">
-                    <span class="overview-card-label">Scheduled Tasks</span>
-                    <h2 class="overview-card-value is-loading" id="scheduledTaskCountValue" aria-live="polite"></h2>
+                    <span class="overview-card-label">Approved Tasks</span>
+                    <h2 class="overview-card-value is-loading" id="approvedTaskCountValue" aria-live="polite"></h2>
                 </div>
-                <div class="overview-icon-badge icon-tasks">
-                    <i class="bi bi-calendar2-check-fill"></i>
+                <div class="overview-icon-badge icon-approved">
+                    <i class="bi bi-check-circle-fill"></i>
                 </div>
             </div>
             <div class="overview-card-footer">
-                <span class="overview-card-hint" id="scheduledTaskCountStatus">
-                    <i class="bi bi-clock-history"></i> Assigned &amp; scheduled
+                <span class="overview-card-hint" id="approvedTaskCountStatus">
+                    <i class="bi bi-play-circle"></i> Ready for execution
                 </span>
-                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-tasks">
+                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-approved">
+                    View Tasks <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- 3. Rejected Tasks -->
+        <div class="overview-stat-card card-rejected">
+            <div class="overview-card-top">
+                <div class="overview-card-meta">
+                    <span class="overview-card-label">Rejected Tasks</span>
+                    <h2 class="overview-card-value is-loading" id="rejectedTaskCountValue" aria-live="polite"></h2>
+                </div>
+                <div class="overview-icon-badge icon-rejected">
+                    <i class="bi bi-x-circle-fill"></i>
+                </div>
+            </div>
+            <div class="overview-card-footer">
+                <span class="overview-card-hint" id="rejectedTaskCountStatus">
+                    <i class="bi bi-slash-circle"></i> Declined tasks
+                </span>
+                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-rejected">
+                    View Tasks <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- 4. Completed Tasks -->
+        <div class="overview-stat-card card-completed">
+            <div class="overview-card-top">
+                <div class="overview-card-meta">
+                    <span class="overview-card-label">Completed Tasks</span>
+                    <h2 class="overview-card-value is-loading" id="completedTaskCountValue" aria-live="polite"></h2>
+                </div>
+                <div class="overview-icon-badge icon-completed">
+                    <i class="bi bi-check2-all"></i>
+                </div>
+            </div>
+            <div class="overview-card-footer">
+                <span class="overview-card-hint" id="completedTaskCountStatus">
+                    <i class="bi bi-award"></i> Finished tasks
+                </span>
+                <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-completed">
                     View Tasks <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
