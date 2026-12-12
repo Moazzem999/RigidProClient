@@ -1,0 +1,498 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Employee KPI";
+    var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+}
+
+<style>
+    .kpi-page-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .kpi-filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem;
+        background: #ffffff;
+        border: 1px solid var(--dash-card-border, #e2e8f0);
+        border-radius: 12px;
+        padding: 0.55rem 0.85rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .kpi-filter-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .kpi-filter-group label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #64748b;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .kpi-filter-group input[type="date"] {
+        font-size: 0.82rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.3rem 0.55rem;
+        color: #0f172a;
+        background: #f8fafc;
+    }
+
+    .kpi-layout-grid {
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 1.25rem;
+        align-items: stretch;
+    }
+
+    .kpi-card {
+        background: #ffffff;
+        border: 1px solid var(--dash-card-border, #e2e8f0);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Hero Ring Card (inspired by circular avatar progress ring) */
+    .kpi-hero-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    }
+
+    .kpi-ring-wrapper {
+        position: relative;
+        width: 192px;
+        height: 192px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.15rem;
+    }
+
+    .kpi-ring-svg {
+        position: absolute;
+        inset: 0;
+        width: 192px;
+        height: 192px;
+        transform: rotate(-90deg);
+    }
+
+    .kpi-ring-track {
+        fill: none;
+        stroke: #e2e8f0;
+        stroke-width: 12;
+    }
+
+    .kpi-ring-progress {
+        fill: none;
+        stroke: #2f8510;
+        stroke-width: 12;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+
+    .kpi-avatar-frame {
+        width: 152px;
+        height: 152px;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #f1f5f9;
+        border: 4px solid #ffffff;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1;
+    }
+
+    .kpi-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .kpi-avatar-fallback {
+        font-size: 2.75rem;
+        font-weight: 700;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 100%);
+    }
+
+    .kpi-completion-sub {
+        font-size: 0.95rem;
+        color: #334155;
+        font-weight: 500;
+        margin-bottom: 0.2rem;
+    }
+
+    .kpi-headline {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0 0 0.4rem 0;
+        letter-spacing: -0.02em;
+    }
+
+    .kpi-hero-link {
+        font-size: 0.88rem;
+        font-weight: 500;
+        color: #0f172a;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        margin-bottom: 1.15rem;
+        transition: color 0.15s ease;
+    }
+
+    .kpi-hero-link:hover {
+        color: #0284c7;
+    }
+
+    .kpi-employee-pill {
+        width: 100%;
+        padding-top: 1rem;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .kpi-employee-name {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .kpi-employee-meta {
+        font-size: 0.82rem;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+
+    .kpi-code-badge {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.15rem 0.55rem;
+        border-radius: 999px;
+        background: #e0f2fe;
+        color: #0369a1;
+    }
+
+    /* Right column: Stats + Rates */
+    .kpi-details-col {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .kpi-counts-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.85rem;
+    }
+
+    .kpi-mini-stat {
+        position: relative;
+        background: #ffffff;
+        border: 1px solid var(--dash-card-border, #e2e8f0);
+        border-radius: 14px;
+        padding: 1rem 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        overflow: hidden;
+    }
+
+    .kpi-mini-stat::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+    }
+
+    .kpi-mini-stat.stat-total::before { background: #475569; }
+    .kpi-mini-stat.stat-pending::before { background: #d97706; }
+    .kpi-mini-stat.stat-approved::before { background: #0284c7; }
+    .kpi-mini-stat.stat-rejected::before { background: #dc2626; }
+    .kpi-mini-stat.stat-completed::before { background: #16a34a; }
+
+    .kpi-mini-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .kpi-mini-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.1;
+    }
+
+    .kpi-rates-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 1.1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .kpi-rate-item + .kpi-rate-item {
+        margin-top: 1.15rem;
+    }
+
+    .kpi-rate-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.4rem;
+        font-size: 0.86rem;
+    }
+
+    .kpi-rate-name {
+        font-weight: 600;
+        color: #334155;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .kpi-rate-pct {
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .kpi-progress-track {
+        height: 10px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        overflow: hidden;
+    }
+
+    .kpi-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        width: 0%;
+        transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .kpi-progress-fill.fill-completion { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .kpi-progress-fill.fill-approval { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .kpi-progress-fill.fill-rejection { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+    @@media (max-width: 1199.98px) {
+        .kpi-counts-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 991.98px) {
+        .kpi-layout-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 575.98px) {
+        .kpi-counts-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+</style>
+
+<div id="employeeKpiContainer" data-api-base-url="@apiBaseUrl">
+    <!-- Header & Date Range Filter -->
+    <div class="kpi-page-header">
+        <div>
+            <nav aria-label="breadcrumb" class="mb-1">
+                <ol class="breadcrumb mb-0 small">
+                    <li class="breadcrumb-item text-muted">HRM</li>
+                    <li class="breadcrumb-item active fw-semibold" aria-current="page">Employee KPI</li>
+                </ol>
+            </nav>
+            <h1 class="dashboard-title mb-1">My Performance KPI</h1>
+            <p class="dashboard-subtitle mb-0">Track your task completion, approval, and rejection metrics.</p>
+        </div>
+
+        <form id="kpiDateFilterForm" class="kpi-filter-bar">
+            <div class="kpi-filter-group">
+                <label for="kpiFromDate">From</label>
+                <input type="date" id="kpiFromDate" required />
+            </div>
+            <div class="kpi-filter-group">
+                <label for="kpiToDate">To</label>
+                <input type="date" id="kpiToDate" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3 d-inline-flex align-items-center gap-1" id="btnApplyKpiFilter">
+                <i class="bi bi-funnel"></i>
+                <span>Apply</span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-2" id="btnRefreshKpi" title="Refresh KPI">
+                <i class="bi bi-arrow-clockwise refresh-icon"></i>
+            </button>
+        </form>
+    </div>
+
+    <!-- Loading State -->
+    <div id="kpiLoadingState" class="kpi-card text-center py-5">
+        <div class="spinner-border text-primary mb-2" role="status">
+            <span class="visually-hidden">Loading KPI...</span>
+        </div>
+        <div class="text-muted small">Loading your KPI metrics...</div>
+    </div>
+
+    <!-- Error / Notice State -->
+    <div id="kpiMessageState" class="kpi-card text-center py-5 d-none">
+        <div class="mb-2">
+            <i class="bi bi-exclamation-circle text-warning fs-2" id="kpiMessageIcon"></i>
+        </div>
+        <h5 class="fw-semibold mb-1" id="kpiMessageTitle">Unable to load KPI</h5>
+        <p class="text-muted small mb-3" id="kpiMessageText">Please try again or check your date range.</p>
+        <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3" id="btnRetryKpi">
+            <i class="bi bi-arrow-clockwise me-1"></i> Retry
+        </button>
+    </div>
+
+    <!-- KPI Content -->
+    <div id="kpiContentState" class="kpi-layout-grid d-none">
+        <!-- Left Hero Card (Circular Avatar Progress Ring) -->
+        <div class="kpi-card kpi-hero-card">
+            <div class="kpi-ring-wrapper">
+                <svg class="kpi-ring-svg" viewBox="0 0 192 192" aria-hidden="true">
+                    <circle class="kpi-ring-track" cx="96" cy="96" r="84"></circle>
+                    <circle class="kpi-ring-progress" id="kpiRingProgress" cx="96" cy="96" r="84"
+                            stroke-dasharray="527.79" stroke-dashoffset="527.79"></circle>
+                </svg>
+                <div class="kpi-avatar-frame">
+                    <img id="kpiEmployeeAvatar" class="kpi-avatar-img d-none" alt="Employee Photo" />
+                    <div id="kpiEmployeeAvatarFallback" class="kpi-avatar-fallback">
+                        <i class="bi bi-person"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="kpi-completion-sub">
+                <span id="kpiCompletionPct">0%</span> complete
+            </div>
+            <h2 class="kpi-headline" id="kpiHeadline">Getting started</h2>
+            <a asp-controller="Employee" asp-action="Tasks" class="kpi-hero-link">View My Tasks</a>
+
+            <div class="kpi-employee-pill">
+                <div class="kpi-employee-name" id="kpiEmployeeName">—</div>
+                <div class="kpi-employee-meta">
+                    <span class="kpi-code-badge" id="kpiEmployeeCode">—</span>
+                    <span id="kpiEmployeeDesignation">—</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Details Column -->
+        <div class="kpi-details-col">
+            <!-- Task Count Breakdown -->
+            <div class="kpi-counts-grid">
+                <div class="kpi-mini-stat stat-total">
+                    <span class="kpi-mini-label">Total Tasks</span>
+                    <span class="kpi-mini-value" id="kpiTotalTasks">0</span>
+                </div>
+                <div class="kpi-mini-stat stat-pending">
+                    <span class="kpi-mini-label">Pending</span>
+                    <span class="kpi-mini-value" id="kpiPendingCount">0</span>
+                </div>
+                <div class="kpi-mini-stat stat-approved">
+                    <span class="kpi-mini-label">Approved</span>
+                    <span class="kpi-mini-value" id="kpiApprovedCount">0</span>
+                </div>
+                <div class="kpi-mini-stat stat-rejected">
+                    <span class="kpi-mini-label">Rejected</span>
+                    <span class="kpi-mini-value" id="kpiRejectedCount">0</span>
+                </div>
+                <div class="kpi-mini-stat stat-completed">
+                    <span class="kpi-mini-label">Completed</span>
+                    <span class="kpi-mini-value" id="kpiCompletedCount">0</span>
+                </div>
+            </div>
+
+            <!-- Performance Rates -->
+            <div class="kpi-card flex-grow-1 d-flex flex-column justify-content-center">
+                <div class="kpi-rates-title">
+                    <i class="bi bi-bar-chart-line-fill text-primary"></i>
+                    <span>Performance Rates</span>
+                </div>
+
+                <div class="kpi-rate-item">
+                    <div class="kpi-rate-header">
+                        <span class="kpi-rate-name">
+                            <i class="bi bi-check2-all text-success"></i> Completion Rate
+                        </span>
+                        <span class="kpi-rate-pct" id="kpiCompletionRateVal">0%</span>
+                    </div>
+                    <div class="kpi-progress-track">
+                        <div class="kpi-progress-fill fill-completion" id="kpiCompletionRateBar"></div>
+                    </div>
+                </div>
+
+                <div class="kpi-rate-item">
+                    <div class="kpi-rate-header">
+                        <span class="kpi-rate-name">
+                            <i class="bi bi-check-circle-fill text-primary"></i> Approval Rate
+                        </span>
+                        <span class="kpi-rate-pct" id="kpiApprovalRateVal">0%</span>
+                    </div>
+                    <div class="kpi-progress-track">
+                        <div class="kpi-progress-fill fill-approval" id="kpiApprovalRateBar"></div>
+                    </div>
+                </div>
+
+                <div class="kpi-rate-item">
+                    <div class="kpi-rate-header">
+                        <span class="kpi-rate-name">
+                            <i class="bi bi-x-circle-fill text-danger"></i> Rejection Rate
+                        </span>
+                        <span class="kpi-rate-pct" id="kpiRejectionRateVal">0%</span>
+                    </div>
+                    <div class="kpi-progress-track">
+                        <div class="kpi-progress-fill fill-rejection" id="kpiRejectionRateBar"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/employee-kpi.js" asp-append-version="true"></script>
+}
