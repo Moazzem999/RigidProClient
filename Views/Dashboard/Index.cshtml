@@ -19,21 +19,21 @@ else
     .overview-cards-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 1.25rem;
-        margin-bottom: 2.5rem;
+        gap: 1rem;
+        margin-bottom: 1.75rem;
     }
 
     .overview-stat-card {
         position: relative;
         background: #ffffff;
         border: 1px solid var(--dash-card-border, #e2e8f0);
-        border-radius: 18px;
-        padding: 1.75rem;
+        border-radius: 14px;
+        padding: 1rem 1.15rem;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 1.25rem;
-        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        gap: 0.75rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
         overflow: hidden;
     }
@@ -44,8 +44,8 @@ else
         top: 0;
         left: 0;
         right: 0;
-        height: 4px;
-        border-radius: 18px 18px 0 0;
+        height: 3px;
+        border-radius: 14px 14px 0 0;
     }
 
     .overview-stat-card.card-pending::before {
@@ -72,28 +72,31 @@ else
 
     .overview-card-top {
         display: flex;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
-        gap: 1rem;
+        gap: 0.75rem;
     }
 
     .overview-card-meta {
         display: flex;
         flex-direction: column;
-        gap: 0.35rem;
+        gap: 0.2rem;
         min-width: 0;
     }
 
     .overview-card-label {
-        font-size: 0.85rem;
+        font-size: 0.75rem;
         font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
         color: #64748b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .overview-card-value {
-        font-size: 2.4rem;
+        font-size: 1.85rem;
         font-weight: 800;
         color: #0f172a;
         line-height: 1.1;
@@ -103,9 +106,9 @@ else
 
     .overview-card-value.is-loading {
         display: inline-block;
-        width: 72px;
-        height: 2.4rem;
-        border-radius: 10px;
+        width: 56px;
+        height: 1.85rem;
+        border-radius: 8px;
         background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
         background-size: 200% 100%;
         animation: overviewShimmer 1.3s infinite linear;
@@ -117,13 +120,13 @@ else
     }
 
     .overview-icon-badge {
-        width: 58px;
-        height: 58px;
-        border-radius: 16px;
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.6rem;
+        font-size: 1.25rem;
         flex-shrink: 0;
     }
 
@@ -155,24 +158,31 @@ else
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding-top: 0.9rem;
+        gap: 0.5rem;
+        padding-top: 0.65rem;
         border-top: 1px solid #f1f5f9;
-        font-size: 0.85rem;
+        font-size: 0.78rem;
     }
 
     .overview-card-hint {
         color: #64748b;
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
+        gap: 0.3rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
     }
 
     .overview-card-link {
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
+        gap: 0.3rem;
         font-weight: 600;
         text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
         transition: gap 0.18s ease, opacity 0.18s ease;
     }
 
@@ -212,7 +222,7 @@ else
 
 <div id="dashboardIndexContainer" data-api-base-url="@apiBaseUrl">
     <!-- Dashboard Heading Area -->
-    <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
         <div>
             <h1 class="dashboard-title">Dashboard Overview</h1>
             <p class="dashboard-subtitle">Manage your business, team members, and scheduled tasks here.</p>
@@ -261,7 +271,7 @@ else
             </div>
             <div class="overview-card-footer">
                 <span class="overview-card-hint" id="approvedTaskCountStatus">
-                    <i class="bi bi-play-circle"></i> Ready for execution
+                    <i class="bi bi-play-circle"></i> Ready to start
                 </span>
                 <a asp-controller="Employee" asp-action="Tasks" class="overview-card-link link-approved">
                     View Tasks <i class="bi bi-arrow-right"></i>

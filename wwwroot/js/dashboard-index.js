@@ -38,7 +38,7 @@ $(function () {
             url: `${apiBaseUrl}/api/Dashboard/GetApprovedTaskCount`,
             $value: $('#approvedTaskCountValue'),
             $status: $('#approvedTaskCountStatus'),
-            defaultStatusHtml: '<i class="bi bi-play-circle"></i> Ready for execution'
+            defaultStatusHtml: '<i class="bi bi-play-circle"></i> Ready to start'
         },
         {
             url: `${apiBaseUrl}/api/Dashboard/GetRejectedTaskCount`,
