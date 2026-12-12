@@ -182,7 +182,7 @@ $(function () {
             const meta = getCompletionMeta(completionPct, total);
 
             return `
-                <tr>
+                <tr data-employee-id="${empId}">
                     <td>
                         <div class="d-flex align-items-center gap-2">
                             ${buildAvatarHtml(item)}
@@ -480,7 +480,16 @@ $(function () {
         }
     });
 
-    $tableBody.on('click', '.btn-view-emp-kpi', function () {
+    $tableBody.on('click', '.btn-view-emp-kpi', function (e) {
+        e.stopPropagation();
+        const empId = $(this).data('employee-id');
+        if (empId != null) {
+            openDetailModal(empId);
+        }
+    });
+
+    $tableBody.on('click', 'tr', function (e) {
+        if ($(e.target).closest('button, a').length) return;
         const empId = $(this).data('employee-id');
         if (empId != null) {
             openDetailModal(empId);
