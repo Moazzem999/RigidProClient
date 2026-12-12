@@ -270,6 +270,7 @@ $(function () {
     });
 
     $refreshBtn.on('click', function () {
+        initDefaultDateRange();
         fetchEmployeeKpi();
     });
 
