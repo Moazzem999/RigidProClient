@@ -87,7 +87,7 @@
                     <label for="filterToDate" class="form-label small fw-bold mb-1">To Date</label>
                     <input type="date" id="filterToDate" class="form-control form-control-sm rounded-3" />
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label for="filterEmployeeSearch" class="form-label small fw-bold mb-1">Employee</label>
                     <input type="hidden" id="filterEmployeeId" value="" />
                     <div class="att-emp-search-wrap">
@@ -116,18 +116,15 @@
                         <option value="">All Statuses</option>
                     </select>
                 </div>
-                <div class="col-6 col-md-3">
-                    <label for="filterSearch" class="form-label small fw-bold mb-1">Search</label>
-                    <div class="input-group input-group-sm">
-                        <input type="text" id="filterSearch" class="form-control rounded-start-3" placeholder="Code, name, remarks..." />
-                        <select id="dailyPageSizeSelect" class="form-select rounded-end-3" style="max-width: 78px;">
-                            <option value="10">10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100" selected>100</option>
-                            <option value="200">200</option>
-                        </select>
-                    </div>
+                <div class="col-6 col-md-2">
+                    <label for="dailyPageSizeSelect" class="form-label small fw-bold mb-1">Show</label>
+                    <select id="dailyPageSizeSelect" class="form-select form-select-sm rounded-3">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100" selected>100</option>
+                        <option value="200">200</option>
+                    </select>
                 </div>
             </div>
         </div>

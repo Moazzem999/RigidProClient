@@ -25,7 +25,6 @@ $(function () {
 
     let currentPage = 1;
     let currentRecords = [];
-    let searchTimer = null;
     let empSearchTimer = null;
     let activeEmpSearchIndex = -1;
     let attendanceStatuses = [
@@ -311,7 +310,6 @@ $(function () {
             employeeId: $('#filterEmployeeId').val(),
             attendanceStatus: statusFilter,
             status: statusFilter,
-            search: ($('#filterSearch').val() || '').trim(),
             pageNumber: currentPage,
             pageSize: parseInt($('#dailyPageSizeSelect').val() || '100', 10)
         };
@@ -393,13 +391,6 @@ $(function () {
             $('#filterEmployeeDropdown').addClass('d-none');
             activeEmpSearchIndex = -1;
         }
-    });
-
-    $('#filterSearch').on('input', function () {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () {
-            loadDailyAttendance(1);
-        }, 350);
     });
 
     $('#btnRefreshDaily, #btnRetryDaily').on('click', function () {
