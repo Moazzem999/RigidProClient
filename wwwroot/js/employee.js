@@ -872,6 +872,7 @@ $(function () {
         // Employment
         $('#modalDesignation').text(emp.designation || '—');
         $('#modalJoiningDate').text(formatDate(emp.joiningDate));
+        populateDetailShift(emp);
 
         // Addresses
         $('#modalPresentAddress').text(emp.presentAddress || '—');
@@ -1122,6 +1123,66 @@ $(function () {
     }
 
     let editShiftsCache = null;
+    function formatShiftLabel(shift) {
+        if (!shift) return 'Company Default Shift';
+        const timeRange = (shift.startTime && shift.endTime)
+            ? ` (${formatShiftTimeAmPm(shift.startTime)} - ${formatShiftTimeAmPm(shift.endTime)})`
+            : '';
+        return `${shift.name}${timeRange}${shift.isDefault ? ' (Default)' : ''}`;
+    }
+
+    function populateDetailShift(emp) {
+        const $el = $('#modalShift');
+        const shiftId = emp.shiftId ?? emp.ShiftId ?? null;
+        const directName = emp.shiftName ?? emp.ShiftName ?? (emp.shift && emp.shift.name) ?? '';
+
+        const applyFromCache = function (list) {
+            if (shiftId) {
+                const match = (list || []).find((s) => Number(s.id) === Number(shiftId));
+                if (match) {
+                    $el.text(formatShiftLabel(match));
+                    return;
+                }
+            }
+            if (directName) {
+                $el.text(directName);
+                return;
+            }
+            const def = (list || []).find((s) => Boolean(s.isDefault));
+            $el.text(def ? formatShiftLabel(def) : 'Company Default Shift');
+        };
+
+        if (editShiftsCache !== null) {
+            applyFromCache(editShiftsCache);
+            return;
+        }
+
+        if (directName) {
+            $el.text(directName);
+        } else {
+            $el.text('Loading...');
+        }
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        $.ajax({
+            url: GET_SHIFTS_URL,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            success: function (res) {
+                const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : (res && res.data && Array.isArray(res.data.items) ? res.data.items : []));
+                editShiftsCache = list;
+                applyFromCache(list);
+            },
+            error: function () {
+                $el.text(directName || 'Company Default Shift');
+            }
+        });
+    }
+
     function loadEditShiftDropdown(selectedShiftId) {
         const $sel = $('#editEmpShiftId');
         const applySelection = function (list) {
