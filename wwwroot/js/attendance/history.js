@@ -65,9 +65,10 @@ $(function () {
 
     function parseUnmatched(batch) {
         if (Array.isArray(batch.unmatchedEmployees)) return batch.unmatchedEmployees;
-        if (typeof batch.unmatchedEmployeesJson === 'string' && batch.unmatchedEmployeesJson.trim()) {
+        const jsonStr = batch.errorSummaryJson || batch.unmatchedEmployeesJson;
+        if (typeof jsonStr === 'string' && jsonStr.trim()) {
             try {
-                const parsed = JSON.parse(batch.unmatchedEmployeesJson);
+                const parsed = JSON.parse(jsonStr);
                 return Array.isArray(parsed) ? parsed : [];
             } catch (e) {
                 return [];
@@ -113,7 +114,7 @@ $(function () {
                             : '<span class="text-muted">0</span>'}
                     </td>
                     <td>${b.invalidRows ? `<span class="badge bg-danger-subtle text-danger">${b.invalidRows}</span>` : '<span class="text-muted">0</span>'}</td>
-                    <td class="text-nowrap small text-muted">${Api.formatDateTime(b.createdAt || b.importedAt)}</td>
+                    <td class="text-nowrap small text-muted">${Api.formatDateTime(b.createdOn || b.createdAt || b.importedAt || b.uploadedAt)}</td>
                     <td class="text-end">
                         <div class="employee-actions-group">
                             <button type="button" class="btn-action-icon btn-action-view btn-view-batch-logs" data-batch-id="${batchId}" title="View Batch Punches">
@@ -215,11 +216,14 @@ $(function () {
             $('#batchUnmatchedTableBody').html('<tr><td colspan="3" class="text-center text-muted py-3">Detailed unmatched breakdown is not stored for this batch.</td></tr>');
         } else {
             const html = activeUnmatchedList.map(function (u) {
-                const rowNums = Array.isArray(u.rowNumbers) ? u.rowNumbers.join(', ') : '';
+                const empCode = u.employeeCode ?? u.EmployeeCode ?? '';
+                const punchCount = u.punchCount ?? u.PunchCount ?? 0;
+                const rawRows = u.rowNumbers ?? u.RowNumbers;
+                const rowNums = Array.isArray(rawRows) ? rawRows.join(', ') : '';
                 return `
                     <tr>
-                        <td class="fw-bold text-danger">${Api.escapeHtml(u.employeeCode)}</td>
-                        <td><span class="badge bg-warning-subtle text-warning-emphasis">${u.punchCount ?? 0}</span></td>
+                        <td class="fw-bold text-danger">${Api.escapeHtml(empCode)}</td>
+                        <td><span class="badge bg-warning-subtle text-warning-emphasis">${punchCount}</span></td>
                         <td class="small text-muted">${Api.escapeHtml(rowNums)}</td>
                     </tr>
                 `;
@@ -233,8 +237,11 @@ $(function () {
         if (!activeUnmatchedList.length) return;
         const lines = ['EmployeeCode,PunchCount,RowNumbers'];
         activeUnmatchedList.forEach(function (u) {
-            const rows = Array.isArray(u.rowNumbers) ? u.rowNumbers.join(';') : '';
-            lines.push(`"${String(u.employeeCode || '').replace(/"/g, '""')}",${u.punchCount || 0},"${rows}"`);
+            const empCode = u.employeeCode ?? u.EmployeeCode ?? '';
+            const punchCount = u.punchCount ?? u.PunchCount ?? 0;
+            const rawRows = u.rowNumbers ?? u.RowNumbers;
+            const rows = Array.isArray(rawRows) ? rawRows.join(';') : '';
+            lines.push(`"${String(empCode).replace(/"/g, '""')}",${punchCount},"${rows}"`);
         });
         const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
