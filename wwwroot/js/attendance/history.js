@@ -34,35 +34,6 @@ $(function () {
         $errorState.toggleClass('d-none', state !== 'error');
     }
 
-    function renderPagination(pageNumber, totalPages) {
-        if (totalPages <= 1) {
-            $paginationNav.addClass('d-none');
-            $paginationUl.empty();
-            return;
-        }
-        $paginationNav.removeClass('d-none');
-        let html = `
-            <li class="page-item ${pageNumber <= 1 ? 'disabled' : ''}">
-                <a class="page-link" href="#" data-page="${pageNumber - 1}">&laquo;</a>
-            </li>
-        `;
-        const start = Math.max(1, pageNumber - 2);
-        const end = Math.min(totalPages, pageNumber + 2);
-        for (let p = start; p <= end; p++) {
-            html += `
-                <li class="page-item ${p === pageNumber ? 'active' : ''}">
-                    <a class="page-link" href="#" data-page="${p}">${p}</a>
-                </li>
-            `;
-        }
-        html += `
-            <li class="page-item ${pageNumber >= totalPages ? 'disabled' : ''}">
-                <a class="page-link" href="#" data-page="${pageNumber + 1}">&raquo;</a>
-            </li>
-        `;
-        $paginationUl.html(html);
-    }
-
     function parseUnmatched(batch) {
         if (Array.isArray(batch.unmatchedEmployees)) return batch.unmatchedEmployees;
         const jsonStr = batch.errorSummaryJson || batch.unmatchedEmployeesJson;
@@ -80,11 +51,11 @@ $(function () {
     function renderTable(paged) {
         batchesCache = paged.items || [];
         const totalCount = paged.totalCount || 0;
+        const pageSize = paged.pageSize || parseInt($('#historyPageSizeSelect').val() || '10', 10);
 
         if (batchesCache.length === 0) {
             $tableBody.empty();
-            $countSummary.text('Showing 0 batches');
-            $paginationNav.addClass('d-none');
+            Api.renderPagination($paginationNav, $paginationUl, $countSummary, 1, pageSize, 0, 1);
             setState('empty');
             return;
         }
@@ -132,8 +103,7 @@ $(function () {
         }).join('');
 
         $tableBody.html(rowsHtml);
-        $countSummary.text(`Showing ${batchesCache.length} of ${totalCount} batch${totalCount === 1 ? '' : 'es'} (Page ${paged.pageNumber} of ${paged.totalPages})`);
-        renderPagination(paged.pageNumber, paged.totalPages);
+        Api.renderPagination($paginationNav, $paginationUl, $countSummary, paged.pageNumber, pageSize, totalCount, paged.totalPages);
         setState('table');
     }
 
@@ -158,9 +128,9 @@ $(function () {
         loadHistory(currentPage);
     });
 
-    $paginationUl.on('click', 'a.page-link', function (e) {
+    $paginationUl.on('click', '.page-item:not(.disabled)', function (e) {
         e.preventDefault();
-        const p = Number($(this).data('page'));
+        const p = Number($(this).data('page') || $(this).find('[data-page]').data('page'));
         if (p && p !== currentPage) {
             loadHistory(p);
         }

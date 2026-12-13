@@ -214,45 +214,16 @@ $(function () {
         $('#kpiOverrides').text(overrides);
     }
 
-    function renderPagination(pageNumber, totalPages) {
-        if (totalPages <= 1) {
-            $paginationNav.addClass('d-none');
-            $paginationUl.empty();
-            return;
-        }
-        $paginationNav.removeClass('d-none');
-        let html = `
-            <li class="page-item ${pageNumber <= 1 ? 'disabled' : ''}">
-                <a class="page-link" href="#" data-page="${pageNumber - 1}">&laquo;</a>
-            </li>
-        `;
-        const start = Math.max(1, pageNumber - 2);
-        const end = Math.min(totalPages, pageNumber + 2);
-        for (let p = start; p <= end; p++) {
-            html += `
-                <li class="page-item ${p === pageNumber ? 'active' : ''}">
-                    <a class="page-link" href="#" data-page="${p}">${p}</a>
-                </li>
-            `;
-        }
-        html += `
-            <li class="page-item ${pageNumber >= totalPages ? 'disabled' : ''}">
-                <a class="page-link" href="#" data-page="${pageNumber + 1}">&raquo;</a>
-            </li>
-        `;
-        $paginationUl.html(html);
-    }
-
     function renderTable(paged) {
         currentRecords = paged.items || [];
         const totalCount = paged.totalCount || 0;
+        const pageSize = paged.pageSize || parseInt($('#dailyPageSizeSelect').val() || '100', 10);
         updateKpis(currentRecords, totalCount);
 
         if (currentRecords.length === 0) {
             $tableBody.empty();
             $('#dailyTableFoot').addClass('d-none');
-            $countSummary.text('Showing 0 records');
-            $paginationNav.addClass('d-none');
+            Api.renderPagination($paginationNav, $paginationUl, $countSummary, 1, pageSize, 0, 1);
             setState('empty');
             return;
         }
@@ -301,8 +272,7 @@ $(function () {
         $('#footTotalEarlyOut').text(`${totals.earlyOutMinutes}m`);
         $('#dailyTableFoot').removeClass('d-none');
 
-        $countSummary.text(`Showing ${currentRecords.length} of ${totalCount} record${totalCount === 1 ? '' : 's'} (Page ${paged.pageNumber} of ${paged.totalPages})`);
-        renderPagination(paged.pageNumber, paged.totalPages);
+        Api.renderPagination($paginationNav, $paginationUl, $countSummary, paged.pageNumber, pageSize, totalCount, paged.totalPages);
         setState('table');
     }
 
@@ -566,9 +536,9 @@ $(function () {
         window.print();
     });
 
-    $paginationUl.on('click', 'a.page-link', function (e) {
+    $paginationUl.on('click', '.page-item:not(.disabled)', function (e) {
         e.preventDefault();
-        const p = Number($(this).data('page'));
+        const p = Number($(this).data('page') || $(this).find('[data-page]').data('page'));
         if (p && p !== currentPage) {
             loadDailyAttendance(p);
         }

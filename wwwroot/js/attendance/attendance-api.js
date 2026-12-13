@@ -273,6 +273,86 @@ window.RigidProAttendanceApi = (function () {
         }, 3500);
     }
 
+    /**
+     * Renders pagination matching RigidProClient's standard `.pagination-custom` design.
+     */
+    function renderPagination($nav, $ul, $summary, pageNumber, pageSize, totalCount, totalPages) {
+        if (!totalCount || totalCount <= 0) {
+            if ($summary && $summary.length) $summary.text('Showing 0 to 0 of 0 entries');
+            if ($nav && $nav.length) $nav.addClass('d-none');
+            if ($ul && $ul.length) $ul.empty();
+            return;
+        }
+
+        const fromCount = (pageNumber - 1) * pageSize + 1;
+        const toCount = Math.min(pageNumber * pageSize, totalCount);
+        if ($summary && $summary.length) {
+            $summary.text(`Showing ${fromCount} to ${toCount} of ${totalCount} entries`);
+        }
+
+        if ($nav && $nav.length) $nav.removeClass('d-none');
+        if (!$ul || !$ul.length) return;
+
+        let html = '';
+        const prevDisabled = pageNumber <= 1 ? 'disabled' : '';
+        html += `
+            <li class="page-item ${prevDisabled}" data-action="prev" title="Previous page">
+                <button type="button" class="page-link" data-page="${pageNumber - 1}" ${prevDisabled ? 'disabled' : ''} aria-label="Previous">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            </li>
+        `;
+
+        const maxVisible = 5;
+        let startPage = Math.max(1, pageNumber - Math.floor(maxVisible / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+        if (endPage - startPage + 1 < maxVisible) {
+            startPage = Math.max(1, endPage - maxVisible + 1);
+        }
+
+        if (startPage > 1) {
+            html += `
+                <li class="page-item" data-page="1" title="Page 1">
+                    <button type="button" class="page-link" data-page="1">1</button>
+                </li>
+            `;
+            if (startPage > 2) {
+                html += '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+            }
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            const isActive = i === pageNumber;
+            html += `
+                <li class="page-item ${isActive ? 'active' : ''}" data-page="${i}" title="Page ${i}">
+                    <button type="button" class="page-link" data-page="${i}">${i}</button>
+                </li>
+            `;
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) {
+                html += '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+            }
+            html += `
+                <li class="page-item" data-page="${totalPages}" title="Page ${totalPages}">
+                    <button type="button" class="page-link" data-page="${totalPages}">${totalPages}</button>
+                </li>
+            `;
+        }
+
+        const nextDisabled = pageNumber >= totalPages ? 'disabled' : '';
+        html += `
+            <li class="page-item ${nextDisabled}" data-action="next" title="Next page">
+                <button type="button" class="page-link" data-page="${pageNumber + 1}" ${nextDisabled ? 'disabled' : ''} aria-label="Next">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </li>
+        `;
+
+        $ul.html(html);
+    }
+
     function createClient(rawApiBaseUrl) {
         const base = normalizeApiBaseUrl(rawApiBaseUrl);
 
@@ -366,6 +446,7 @@ window.RigidProAttendanceApi = (function () {
         formatShiftPunch,
         toDateTimeLocalValue,
         formatWorkingHours,
-        showToast
+        showToast,
+        renderPagination
     };
 })();
