@@ -26,6 +26,13 @@ $(function () {
     let currentPage = 1;
     let currentRecords = [];
     let searchTimer = null;
+    let attendanceStatuses = [
+        { id: 1, name: 'Present' },
+        { id: 2, name: 'Late' },
+        { id: 3, name: 'Half Day' },
+        { id: 4, name: 'Incomplete' },
+        { id: 5, name: 'Absent' }
+    ];
 
     // Default date range: last 7 days up to today
     const today = new Date();
@@ -42,17 +49,67 @@ $(function () {
         $errorState.toggleClass('d-none', state !== 'error');
     }
 
-    function renderStatusBadge(status) {
-        const s = String(status || 'Absent');
+    function resolveStatusInfo(rawStatus, rawStatusName) {
+        if (rawStatusName) {
+            const byName = attendanceStatuses.find(
+                (s) => s.name.toLowerCase().replace(/\s+/g, '') === String(rawStatusName).toLowerCase().replace(/\s+/g, '')
+            );
+            return { id: byName ? byName.id : rawStatus, name: String(rawStatusName) };
+        }
+        if (rawStatus !== null && rawStatus !== undefined && rawStatus !== '') {
+            const num = Number(rawStatus);
+            if (!isNaN(num)) {
+                const byId = attendanceStatuses.find((s) => Number(s.id) === num);
+                if (byId) return { id: byId.id, name: byId.name };
+            }
+            const byStr = attendanceStatuses.find(
+                (s) => s.name.toLowerCase().replace(/\s+/g, '') === String(rawStatus).toLowerCase().replace(/\s+/g, '')
+            );
+            if (byStr) return { id: byStr.id, name: byStr.name };
+            return { id: rawStatus, name: String(rawStatus) };
+        }
+        return { id: 5, name: 'Absent' };
+    }
+
+    function renderStatusBadge(status, statusName) {
+        const resolved = resolveStatusInfo(status, statusName);
+        const key = resolved.name.toLowerCase().replace(/\s+/g, '');
         const map = {
-            Present: 'att-status-present',
-            Late: 'att-status-late',
-            HalfDay: 'att-status-halfday',
-            Incomplete: 'att-status-incomplete',
-            Absent: 'att-status-absent'
+            present: 'att-status-present',
+            late: 'att-status-late',
+            halfday: 'att-status-halfday',
+            incomplete: 'att-status-incomplete',
+            absent: 'att-status-absent'
         };
-        const cls = map[s] || 'att-status-absent';
-        return `<span class="att-status-badge ${cls}">${Api.escapeHtml(s)}</span>`;
+        const cls = map[key] || 'att-status-absent';
+        return `<span class="att-status-badge ${cls}">${Api.escapeHtml(resolved.name)}</span>`;
+    }
+
+    function populateStatusDropdowns(list) {
+        if (Array.isArray(list) && list.length > 0) {
+            attendanceStatuses = list;
+        }
+        let filterOpts = '<option value="">All Statuses</option>';
+        let overrideOpts = '';
+        attendanceStatuses.forEach(function (st) {
+            filterOpts += `<option value="${st.id}">${Api.escapeHtml(st.name)}</option>`;
+            overrideOpts += `<option value="${st.id}">${Api.escapeHtml(st.name)}</option>`;
+        });
+        const prevFilter = $('#filterStatus').val();
+        $('#filterStatus').html(filterOpts);
+        if (prevFilter) $('#filterStatus').val(prevFilter);
+
+        $('#overrideStatus').html(overrideOpts);
+    }
+
+    function loadAttendanceStatuses() {
+        return client.getAttendanceStatuses()
+            .then(function (list) {
+                populateStatusDropdowns(list);
+            })
+            .catch(function () {
+                populateStatusDropdowns(attendanceStatuses);
+            });
     }
 
     function loadEmployeesFilter() {
@@ -76,9 +133,10 @@ $(function () {
         let incomplete = 0;
         let overrides = 0;
         items.forEach(function (r) {
-            if (r.status === 'Present') present++;
-            else if (r.status === 'Late') late++;
-            else if (r.status === 'Incomplete') incomplete++;
+            const key = resolveStatusInfo(r.status, r.statusName).name.toLowerCase().replace(/\s+/g, '');
+            if (key === 'present') present++;
+            else if (key === 'late') late++;
+            else if (key === 'incomplete') incomplete++;
             if (r.isManualOverride) overrides++;
         });
         $('#kpiTotalRecords').text(totalCount);
@@ -148,7 +206,7 @@ $(function () {
                     <td>${r.lateMinutes ? `<span class="text-warning fw-bold">${r.lateMinutes}m</span>` : '<span class="text-muted">0m</span>'}</td>
                     <td><span class="badge bg-secondary-subtle text-secondary-emphasis">${r.totalPunches ?? 0}</span></td>
                     <td class="text-nowrap">
-                        ${renderStatusBadge(r.status)}
+                        ${renderStatusBadge(r.status, r.statusName)}
                         ${overrideBadge}
                     </td>
                     <td class="text-end">
@@ -272,7 +330,8 @@ $(function () {
         $('#overrideSubtitle').text(`${rec.employeeName} (${rec.employeeCode}) • ${Api.formatDate(rec.attendanceDate)}`);
         $('#overrideCheckIn').val(Api.toDateTimeLocalValue(rec.checkInDateTime));
         $('#overrideCheckOut').val(Api.toDateTimeLocalValue(rec.checkOutDateTime));
-        $('#overrideStatus').val(rec.status || 'Present');
+        const resolved = resolveStatusInfo(rec.status, rec.statusName);
+        $('#overrideStatus').val(String(resolved.id || 1));
         $('#overrideRemarks').val(rec.remarks || '');
 
         if (overrideModal) overrideModal.show();
@@ -285,10 +344,11 @@ $(function () {
 
         const checkInRaw = $('#overrideCheckIn').val();
         const checkOutRaw = $('#overrideCheckOut').val();
+        const statusVal = parseInt($('#overrideStatus').val() || '1', 10);
         const dto = {
             checkInDateTime: checkInRaw ? `${checkInRaw}:00` : null,
             checkOutDateTime: checkOutRaw ? `${checkOutRaw}:00` : null,
-            status: $('#overrideStatus').val(),
+            status: statusVal,
             remarks: ($('#overrideRemarks').val() || '').trim()
         };
 
@@ -311,5 +371,7 @@ $(function () {
     });
 
     loadEmployeesFilter();
-    loadDailyAttendance(1);
+    loadAttendanceStatuses().then(function () {
+        loadDailyAttendance(1);
+    });
 });

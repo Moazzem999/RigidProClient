@@ -340,10 +340,13 @@ window.RigidProAttendanceApi = (function () {
                     .then((res) => unwrapPaged(res, params && params.pageNumber, params && params.pageSize));
             },
 
-            // Employees lookup for dropdowns
+            // Employees & Dropdown lookups
             getEmployees: function (params) {
                 return requestJson(`${base}/api/Employees/GetAll`, 'GET', null, params || { PageNumber: 1, PageSize: 200 })
                     .then((res) => unwrapPaged(res, 1, 200));
+            },
+            getAttendanceStatuses: function () {
+                return requestJson(`${base}/api/Dropdown/GetAllAttendanceStatus`, 'GET').then(unwrapList);
             }
         };
     }
