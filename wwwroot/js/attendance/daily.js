@@ -208,6 +208,7 @@ $(function () {
                     <td class="text-nowrap">${Api.formatShiftPunch(r.checkOutDateTime, r.attendanceDate)}</td>
                     <td class="text-nowrap fw-semibold">${Api.formatWorkingHours(r.workingHours)}</td>
                     <td>${r.lateMinutes ? `<span class="text-warning fw-bold">${r.lateMinutes}m</span>` : '<span class="text-muted">0m</span>'}</td>
+                    <td>${r.earlyOutMinutes ? `<span class="text-danger fw-bold">${r.earlyOutMinutes}m</span>` : '<span class="text-muted">0m</span>'}</td>
                     <td><span class="badge bg-secondary-subtle text-secondary-emphasis">${r.totalPunches ?? 0}</span></td>
                     <td class="text-nowrap">
                         ${renderStatusBadge(r.attendanceStatus ?? r.status, r.attendanceStatusName ?? r.statusName)}
