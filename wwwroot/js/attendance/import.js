@@ -66,13 +66,18 @@ $(function () {
     }
 
     // Dropzone Events
-    $('#btnBrowseFile').on('click', function (e) {
+    $fileInput.on('click', function (e) {
         e.stopPropagation();
-        $fileInput.trigger('click');
     });
 
-    $dropzone.on('click', function () {
-        if (!selectedFile) $fileInput.trigger('click');
+    $('#btnBrowseFile').on('click', function (e) {
+        e.stopPropagation();
+        $fileInput[0].click();
+    });
+
+    $dropzone.on('click', function (e) {
+        if (e.target === $fileInput[0]) return;
+        if (!selectedFile) $fileInput[0].click();
     });
 
     $fileInput.on('change', function () {
