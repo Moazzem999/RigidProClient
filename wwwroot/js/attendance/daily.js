@@ -35,12 +35,12 @@ $(function () {
         { id: 5, name: 'Absent' }
     ];
 
-    // Default date range: today's local date for both From Date and To Date
+    // Default date range: today's local date for both From Date and To Date (and disable future dates)
     const today = new Date();
     const pad2 = (n) => String(n).padStart(2, '0');
     const todayLocal = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
-    $('#filterFromDate').val(todayLocal);
-    $('#filterToDate').val(todayLocal);
+    $('#filterFromDate').attr('max', todayLocal).val(todayLocal);
+    $('#filterToDate').attr('max', todayLocal).val(todayLocal);
 
     function setState(state) {
         $table.toggleClass('d-none', state !== 'table');
@@ -300,7 +300,14 @@ $(function () {
     }
 
     // Filter events
-    $('#filterFromDate, #filterToDate, #filterStatus, #dailyPageSizeSelect').on('change', function () {
+    $('#filterFromDate, #filterToDate').on('change', function () {
+        if ($(this).val() && $(this).val() > todayLocal) {
+            $(this).val(todayLocal);
+        }
+        loadDailyAttendance(1);
+    });
+
+    $('#filterStatus, #dailyPageSizeSelect').on('change', function () {
         loadDailyAttendance(1);
     });
 
