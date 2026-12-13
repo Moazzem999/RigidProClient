@@ -228,7 +228,7 @@ $(function () {
             return;
         }
 
-        const rowsHtml = currentRecords.map(function (r) {
+        const rowsHtml = currentRecords.map(function (r, idx) {
             const overrideBadge = r.isManualOverride
                 ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" title="${Api.escapeHtml(r.remarks || 'Manual HR Override')}"><i class="bi bi-shield-check"></i> Override</span>`
                 : '';
@@ -256,7 +256,7 @@ $(function () {
                             <button type="button" class="btn-action-icon btn-action-view btn-view-punches" data-id="${r.id}" title="View Raw Punches">
                                 <i class="bi bi-eye" style="pointer-events: none;"></i>
                             </button>
-                            <button type="button" class="btn-action-icon btn-action-edit btn-edit-override" data-id="${r.id}" title="Edit / Manual Override">
+                            <button type="button" class="btn-action-icon btn-action-edit btn-edit-override" data-id="${r.id}" data-index="${idx}" title="Edit / Manual Override">
                                 <i class="bi bi-pencil-square" style="pointer-events: none;"></i>
                             </button>
                         </div>
@@ -590,12 +590,16 @@ $(function () {
 
     // Edit / Manual Override
     $tableBody.on('click', '.btn-edit-override', function () {
+        const idx = $(this).data('index');
         const id = Number($(this).data('id'));
-        const rec = currentRecords.find((x) => Number(x.id) === id);
+        const rec = (idx !== undefined && idx !== null && currentRecords[Number(idx)])
+            ? currentRecords[Number(idx)]
+            : currentRecords.find((x) => Number(x.id) === id);
         if (!rec) return;
 
         $('#overrideModalAlert').addClass('d-none').empty();
-        $('#overrideRecordId').val(rec.id);
+        $('#overrideRecordId').val(rec.id || 0);
+        $('#overrideForm').data('employee-id', rec.employeeId).data('attendance-date', rec.attendanceDate);
         $('#overrideSubtitle').text(`${rec.employeeName} (${rec.employeeCode}) • ${Api.formatDate(rec.attendanceDate)}`);
         $('#overrideCheckIn').val(Api.toDateTimeLocalValue(rec.checkInDateTime));
         $('#overrideCheckOut').val(Api.toDateTimeLocalValue(rec.checkOutDateTime));
@@ -609,12 +613,17 @@ $(function () {
     $('#overrideForm').on('submit', function (e) {
         e.preventDefault();
         const id = Number($('#overrideRecordId').val() || 0);
-        if (!id) return;
+        const employeeId = Number($(this).data('employee-id') || 0);
+        const attendanceDate = $(this).data('attendance-date') || null;
+
+        if (!id && (!employeeId || !attendanceDate)) return;
 
         const checkInRaw = $('#overrideCheckIn').val();
         const checkOutRaw = $('#overrideCheckOut').val();
         const statusVal = parseInt($('#overrideStatus').val() || '1', 10);
         const dto = {
+            employeeId: employeeId || null,
+            attendanceDate: attendanceDate,
             checkInDateTime: checkInRaw ? `${checkInRaw}:00` : null,
             checkOutDateTime: checkOutRaw ? `${checkOutRaw}:00` : null,
             attendanceStatus: statusVal,
