@@ -397,6 +397,135 @@ $(function () {
         loadDailyAttendance(currentPage);
     });
 
+    function formatExportTime(isoStr, attendanceDateIso) {
+        if (!isoStr) return '—';
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return String(isoStr);
+        const timePart = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        if (!attendanceDateIso) return timePart;
+        const base = new Date(attendanceDateIso);
+        if (isNaN(base.getTime())) return timePart;
+        const sameDay =
+            d.getFullYear() === base.getFullYear() &&
+            d.getMonth() === base.getMonth() &&
+            d.getDate() === base.getDate();
+        if (sameDay) return timePart;
+        const datePart = d.toLocaleDateString(undefined, { month: 'short', day: '2-digit' });
+        return `${timePart} (${datePart})`;
+    }
+
+    function buildExportRows() {
+        return (currentRecords || []).map(function (r) {
+            const statusObj = resolveStatusInfo(r.attendanceStatus ?? r.status, r.attendanceStatusName ?? r.statusName);
+            return {
+                code: r.employeeCode || '',
+                name: r.employeeName || '',
+                date: Api.formatDate(r.attendanceDate),
+                shift: r.shiftName || 'Default',
+                checkIn: formatExportTime(r.checkInDateTime, r.attendanceDate),
+                checkOut: formatExportTime(r.checkOutDateTime, r.attendanceDate),
+                workingHrs: Api.formatWorkingHours(r.workingHours),
+                lateMins: `${r.lateMinutes ?? 0}m`,
+                earlyOutMins: `${r.earlyOutMinutes ?? 0}m`,
+                punches: r.totalPunches ?? 0,
+                status: statusObj.name,
+                override: r.isManualOverride ? 'Yes' : 'No'
+            };
+        });
+    }
+
+    function getExportFileStem() {
+        const from = $('#filterFromDate').val() || 'all';
+        const to = $('#filterToDate').val() || 'all';
+        return `daily_attendance_${from}_to_${to}`;
+    }
+
+    $('#btnExportDailyExcel').on('click', function () {
+        const rows = buildExportRows();
+        if (!rows.length) {
+            Api.showToast('No attendance records to export.', 'bi bi-exclamation-circle-fill text-warning');
+            return;
+        }
+
+        if (typeof window.XLSX !== 'undefined') {
+            const sheetRows = rows.map(function (r) {
+                return {
+                    'Employee Code': r.code,
+                    'Employee Name': r.name,
+                    'Date': r.date,
+                    'Shift': r.shift,
+                    'Check-In': r.checkIn,
+                    'Check-Out': r.checkOut,
+                    'Working Hrs': r.workingHrs,
+                    'Late (m)': r.lateMins,
+                    'Early Out (m)': r.earlyOutMins,
+                    'Punches': r.punches,
+                    'Status': r.status,
+                    'Override': r.override
+                };
+            });
+            const ws = window.XLSX.utils.json_to_sheet(sheetRows);
+            const wb = window.XLSX.utils.book_new();
+            window.XLSX.utils.book_append_sheet(wb, ws, 'Daily Attendance');
+            window.XLSX.writeFile(wb, `${getExportFileStem()}.xlsx`);
+            Api.showToast('Excel file downloaded.');
+            return;
+        }
+
+        // CSV fallback if SheetJS is unavailable
+        const headers = ['Employee Code', 'Employee Name', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Working Hrs', 'Late (m)', 'Early Out (m)', 'Punches', 'Status', 'Override'];
+        const csvLines = [headers.join(',')];
+        rows.forEach(function (r) {
+            const vals = [r.code, r.name, r.date, r.shift, r.checkIn, r.checkOut, r.workingHrs, r.lateMins, r.earlyOutMins, r.punches, r.status, r.override]
+                .map((v) => `"${String(v).replace(/"/g, '""')}"`);
+            csvLines.push(vals.join(','));
+        });
+        const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${getExportFileStem()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    $('#btnExportDailyPdf').on('click', function () {
+        const rows = buildExportRows();
+        if (!rows.length) {
+            Api.showToast('No attendance records to export.', 'bi bi-exclamation-circle-fill text-warning');
+            return;
+        }
+
+        if (window.jspdf && window.jspdf.jsPDF) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+            const from = $('#filterFromDate').val() || '—';
+            const to = $('#filterToDate').val() || '—';
+
+            doc.setFontSize(14);
+            doc.text('Daily Attendance Report', 40, 36);
+            doc.setFontSize(9);
+            doc.setTextColor(100);
+            doc.text(`Date Range: ${from} to ${to}  |  Total Records: ${rows.length}`, 40, 52);
+
+            if (typeof doc.autoTable === 'function') {
+                doc.autoTable({
+                    startY: 64,
+                    head: [['Code', 'Employee', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Work Hrs', 'Late', 'Early Out', 'Punches', 'Status', 'Override']],
+                    body: rows.map((r) => [r.code, r.name, r.date, r.shift, r.checkIn, r.checkOut, r.workingHrs, r.lateMins, r.earlyOutMins, r.punches, r.status, r.override]),
+                    styles: { fontSize: 8, cellPadding: 4 },
+                    headStyles: { fillColor: [37, 99, 235] }
+                });
+            }
+
+            doc.save(`${getExportFileStem()}.pdf`);
+            Api.showToast('PDF file downloaded.');
+            return;
+        }
+
+        window.print();
+    });
+
     $paginationUl.on('click', 'a.page-link', function (e) {
         e.preventDefault();
         const p = Number($(this).data('page'));
