@@ -241,6 +241,17 @@ $(function () {
     loadDropdowns();
     loadShiftOptions();
 
+    function formatShiftTimeAmPm(timeStr) {
+        if (!timeStr) return '';
+        const parts = String(timeStr).split(':');
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1] || '0', 10);
+        if (isNaN(h) || isNaN(m)) return timeStr;
+        const period = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 || 12;
+        return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+    }
+
     function loadShiftOptions() {
         const token = getAuthToken();
         const headers = { 'Accept': 'application/json' };
@@ -254,7 +265,7 @@ $(function () {
                 const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : (res && res.data && Array.isArray(res.data.items) ? res.data.items : []));
                 let opts = '<option value="">-- Company Default Shift --</option>';
                 list.forEach(function (s) {
-                    const timeRange = (s.startTime && s.endTime) ? ` (${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)})` : '';
+                    const timeRange = (s.startTime && s.endTime) ? ` (${formatShiftTimeAmPm(s.startTime)} - ${formatShiftTimeAmPm(s.endTime)})` : '';
                     const label = s.isDefault ? `${s.name}${timeRange} (Default)` : `${s.name}${timeRange}`;
                     opts += `<option value="${s.id}" ${s.isDefault ? 'selected' : ''}>${label}</option>`;
                 });

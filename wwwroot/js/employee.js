@@ -1110,13 +1110,24 @@ $(function () {
 
     // Dropdown loader for Edit Employee modal
     let editDropdownsLoaded = false;
+    function formatShiftTimeAmPm(timeStr) {
+        if (!timeStr) return '';
+        const parts = String(timeStr).split(':');
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1] || '0', 10);
+        if (isNaN(h) || isNaN(m)) return timeStr;
+        const period = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 || 12;
+        return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+    }
+
     let editShiftsCache = null;
     function loadEditShiftDropdown(selectedShiftId) {
         const $sel = $('#editEmpShiftId');
         const applySelection = function (list) {
             let opts = '<option value="">-- Company Default Shift --</option>';
             (list || []).forEach(function (s) {
-                const timeRange = (s.startTime && s.endTime) ? ` (${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)})` : '';
+                const timeRange = (s.startTime && s.endTime) ? ` (${formatShiftTimeAmPm(s.startTime)} - ${formatShiftTimeAmPm(s.endTime)})` : '';
                 const label = s.isDefault ? `${s.name}${timeRange} (Default)` : `${s.name}${timeRange}`;
                 opts += `<option value="${s.id}">${escapeHtml(label)}</option>`;
             });
