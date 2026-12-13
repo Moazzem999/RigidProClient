@@ -50,15 +50,17 @@ $(function () {
     }
 
     function resolveStatusInfo(rawStatus, rawStatusName) {
-        if (rawStatusName) {
+        const cleanName = rawStatusName !== null && rawStatusName !== undefined ? String(rawStatusName).trim() : '';
+        if (cleanName && cleanName !== '0') {
             const byName = attendanceStatuses.find(
-                (s) => s.name.toLowerCase().replace(/\s+/g, '') === String(rawStatusName).toLowerCase().replace(/\s+/g, '')
+                (s) => s.name.toLowerCase().replace(/\s+/g, '') === cleanName.toLowerCase().replace(/\s+/g, '')
             );
-            return { id: byName ? byName.id : rawStatus, name: String(rawStatusName) };
+            return { id: byName ? byName.id : rawStatus, name: cleanName };
         }
         if (rawStatus !== null && rawStatus !== undefined && rawStatus !== '') {
             const num = Number(rawStatus);
             if (!isNaN(num)) {
+                if (num === 0) return { id: 0, name: 'Not Set' };
                 const byId = attendanceStatuses.find((s) => Number(s.id) === num);
                 if (byId) return { id: byId.id, name: byId.name };
             }
@@ -68,7 +70,7 @@ $(function () {
             if (byStr) return { id: byStr.id, name: byStr.name };
             return { id: rawStatus, name: String(rawStatus) };
         }
-        return { id: 5, name: 'Absent' };
+        return { id: 0, name: 'Not Set' };
     }
 
     function renderStatusBadge(status, statusName) {
@@ -79,7 +81,8 @@ $(function () {
             late: 'att-status-late',
             halfday: 'att-status-halfday',
             incomplete: 'att-status-incomplete',
-            absent: 'att-status-absent'
+            absent: 'att-status-absent',
+            notset: 'bg-light text-muted border'
         };
         const cls = map[key] || 'att-status-absent';
         return `<span class="att-status-badge ${cls}">${Api.escapeHtml(resolved.name)}</span>`;
@@ -133,7 +136,8 @@ $(function () {
         let incomplete = 0;
         let overrides = 0;
         items.forEach(function (r) {
-            const key = resolveStatusInfo(r.status, r.statusName).name.toLowerCase().replace(/\s+/g, '');
+            const key = resolveStatusInfo(r.attendanceStatus ?? r.status, r.attendanceStatusName ?? r.statusName)
+                .name.toLowerCase().replace(/\s+/g, '');
             if (key === 'present') present++;
             else if (key === 'late') late++;
             else if (key === 'incomplete') incomplete++;
@@ -206,7 +210,7 @@ $(function () {
                     <td>${r.lateMinutes ? `<span class="text-warning fw-bold">${r.lateMinutes}m</span>` : '<span class="text-muted">0m</span>'}</td>
                     <td><span class="badge bg-secondary-subtle text-secondary-emphasis">${r.totalPunches ?? 0}</span></td>
                     <td class="text-nowrap">
-                        ${renderStatusBadge(r.status, r.statusName)}
+                        ${renderStatusBadge(r.attendanceStatus ?? r.status, r.attendanceStatusName ?? r.statusName)}
                         ${overrideBadge}
                     </td>
                     <td class="text-end">
@@ -233,11 +237,13 @@ $(function () {
         currentPage = page || 1;
         setState('loading');
 
+        const statusFilter = $('#filterStatus').val();
         const params = {
             fromDate: $('#filterFromDate').val(),
             toDate: $('#filterToDate').val(),
             employeeId: $('#filterEmployee').val(),
-            status: $('#filterStatus').val(),
+            attendanceStatus: statusFilter,
+            status: statusFilter,
             search: ($('#filterSearch').val() || '').trim(),
             pageNumber: currentPage,
             pageSize: parseInt($('#dailyPageSizeSelect').val() || '25', 10)
@@ -330,7 +336,7 @@ $(function () {
         $('#overrideSubtitle').text(`${rec.employeeName} (${rec.employeeCode}) • ${Api.formatDate(rec.attendanceDate)}`);
         $('#overrideCheckIn').val(Api.toDateTimeLocalValue(rec.checkInDateTime));
         $('#overrideCheckOut').val(Api.toDateTimeLocalValue(rec.checkOutDateTime));
-        const resolved = resolveStatusInfo(rec.status, rec.statusName);
+        const resolved = resolveStatusInfo(rec.attendanceStatus ?? rec.status, rec.attendanceStatusName ?? rec.statusName);
         $('#overrideStatus').val(String(resolved.id || 1));
         $('#overrideRemarks').val(rec.remarks || '');
 
@@ -348,6 +354,7 @@ $(function () {
         const dto = {
             checkInDateTime: checkInRaw ? `${checkInRaw}:00` : null,
             checkOutDateTime: checkOutRaw ? `${checkOutRaw}:00` : null,
+            attendanceStatus: statusVal,
             status: statusVal,
             remarks: ($('#overrideRemarks').val() || '').trim()
         };
