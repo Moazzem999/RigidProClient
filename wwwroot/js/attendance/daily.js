@@ -36,13 +36,12 @@ $(function () {
         { id: 5, name: 'Absent' }
     ];
 
-    // Default date range: last 7 days up to today
+    // Default date range: today's local date for both From Date and To Date
     const today = new Date();
-    const weekAgo = new Date(today);
-    weekAgo.setDate(today.getDate() - 7);
-    const toIsoDate = (d) => d.toISOString().split('T')[0];
-    $('#filterFromDate').val(toIsoDate(weekAgo));
-    $('#filterToDate').val(toIsoDate(today));
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const todayLocal = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
+    $('#filterFromDate').val(todayLocal);
+    $('#filterToDate').val(todayLocal);
 
     function setState(state) {
         $table.toggleClass('d-none', state !== 'table');
@@ -314,7 +313,7 @@ $(function () {
             status: statusFilter,
             search: ($('#filterSearch').val() || '').trim(),
             pageNumber: currentPage,
-            pageSize: parseInt($('#dailyPageSizeSelect').val() || '25', 10)
+            pageSize: parseInt($('#dailyPageSizeSelect').val() || '100', 10)
         };
 
         client.getDailyAttendance(params)
