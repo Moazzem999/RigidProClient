@@ -19,6 +19,7 @@ $(function () {
     const CREATE_EMPLOYEE_URL = `${apiBaseUrl}/api/Employees`;
     const GET_MARITAL_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllMaritalStatus`;
     const GET_RELIGION_URL = `${apiBaseUrl}/api/Dropdown/GetAllReligion`;
+    const GET_SHIFTS_URL = `${apiBaseUrl}/api/Shifts/GetAll`;
 
     const $form = $('#createEmployeeForm');
     const $submitBtn = $('#btnSubmitEmployee');
@@ -64,6 +65,7 @@ $(function () {
     const $employeeCode = $('#empEmployeeCode');
     const $designation = $('#empDesignation');
     const $joiningDate = $('#empJoiningDate');
+    const $shiftId = $('#empShiftId');
     const $isUser = $('#empIsUser');
     const $mobile = $('#empMobile');
     const $email = $('#empEmail');
@@ -237,6 +239,28 @@ $(function () {
 
     // Load dropdown options immediately
     loadDropdowns();
+    loadShiftOptions();
+
+    function loadShiftOptions() {
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        $.ajax({
+            url: GET_SHIFTS_URL,
+            type: 'GET',
+            headers: headers,
+            success: function (res) {
+                const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : (res && res.data && Array.isArray(res.data.items) ? res.data.items : []));
+                let opts = '<option value="">-- Company Default Shift --</option>';
+                list.forEach(function (s) {
+                    const label = s.isDefault ? `${s.name} (Default)` : s.name;
+                    opts += `<option value="${s.id}">${label}</option>`;
+                });
+                $shiftId.html(opts);
+            }
+        });
+    }
 
     // 3. Address Sync Logic
     $sameAsPresentCheck.on('change', function () {
@@ -423,6 +447,10 @@ $(function () {
         formData.append('EmployeeCode', employeeCodeVal);
         formData.append('Designation', designationVal);
         formData.append('JoiningDate', joiningDateIso);
+        const shiftVal = $shiftId.val();
+        if (shiftVal) {
+            formData.append('ShiftId', String(shiftVal));
+        }
         formData.append('IsUser', isUserVal ? 'true' : 'false');
         formData.append('Mobile', mobileVal);
         formData.append('Email', emailVal);

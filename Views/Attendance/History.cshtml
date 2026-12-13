@@ -1,0 +1,196 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Import History";
+    var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+}
+
+<link rel="stylesheet" href="~/css/attendance.css" asp-append-version="true" />
+
+<div class="employee-page-wrapper" id="importHistoryContainer" data-api-base-url="@apiBaseUrl">
+    <nav aria-label="breadcrumb" class="dash-breadcrumb">
+        <span>HRM</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span>Attendance</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span class="current">Import History</span>
+    </nav>
+
+    <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+            <h1 class="dashboard-title">Excel Import History</h1>
+            <p class="dashboard-subtitle">Audit past biometric Excel/CSV uploads, deduplication counts, and unmatched employee warnings.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a asp-controller="Attendance" asp-action="Import" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm">
+                <i class="bi bi-file-earmark-arrow-up"></i>
+                <span class="fw-semibold">New Import</span>
+            </a>
+            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm" id="btnRefreshHistory">
+                <i class="bi bi-arrow-clockwise"></i>
+                <span class="fw-semibold">Refresh</span>
+            </button>
+        </div>
+    </div>
+
+    <partial name="_AttendanceNav" />
+
+    <div class="dash-table-card">
+        <div class="dash-card-header">
+            <div class="dash-card-header-left">
+                <div class="dash-header-icon">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <div>
+                    <h2 class="dash-card-title">Uploaded Batches</h2>
+                    <p class="dash-card-subtitle">Paginated log of biometric attendance file imports</p>
+                </div>
+            </div>
+            <div class="dash-toolbar-controls">
+                <select id="historyPageSizeSelect" class="form-select form-select-sm" style="width: 80px; border-radius: 8px;">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive dash-table-responsive">
+            <table class="table dash-custom-table" id="historyTable">
+                <thead>
+                    <tr>
+                        <th>Batch #</th>
+                        <th>File Name</th>
+                        <th>Date Range</th>
+                        <th>Total Rows</th>
+                        <th>Inserted</th>
+                        <th>Duplicates</th>
+                        <th>Unmatched</th>
+                        <th>Invalid</th>
+                        <th>Uploaded</th>
+                        <th class="text-end" style="width: 110px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTableBody"></tbody>
+            </table>
+
+            <div id="historyLoadingState" class="dash-table-state-box">
+                <div class="dash-state-icon-circle icon-loading">
+                    <div class="spinner-border text-primary" role="status" style="width: 2rem; height: 2rem;"></div>
+                </div>
+                <h3 class="dash-state-title">Loading Import History...</h3>
+                <p class="dash-state-desc">Retrieving past Excel upload batches.</p>
+            </div>
+
+            <div id="historyEmptyState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-empty">
+                    <i class="bi bi-inbox"></i>
+                </div>
+                <h3 class="dash-state-title">No Import Batches Yet</h3>
+                <p class="dash-state-desc">Upload your first biometric Excel/CSV file to see import history here.</p>
+            </div>
+
+            <div id="historyErrorState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-error">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+                <h3 class="dash-state-title">Failed to Load History</h3>
+                <p class="dash-state-desc" id="historyErrorText">Unable to connect to the server.</p>
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-3" id="btnRetryHistory">Retry</button>
+            </div>
+        </div>
+
+        <div class="dash-card-footer d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-top">
+            <div class="small text-muted" id="historyCountSummary">Showing 0 batches</div>
+            <nav aria-label="Import history pagination" id="historyPaginationNav" class="d-none">
+                <ul class="pagination pagination-sm mb-0" id="historyPaginationUl"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- Batch Raw Logs Modal -->
+<div class="modal fade" id="batchLogsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0">Batch Raw Punches</h5>
+                    <small class="text-muted" id="batchLogsSubtitle">—</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div id="batchLogsLoading" class="text-center py-4">
+                    <div class="spinner-border text-primary spinner-border-sm me-2"></div> Loading batch punches...
+                </div>
+                <div id="batchLogsContent" class="d-none">
+                    <div class="table-responsive border rounded-3">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Employee</th>
+                                    <th>Punch Date/Time</th>
+                                    <th>Logical Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="batchLogsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="batchLogsEmpty" class="text-center text-muted py-4 d-none">
+                    No raw punches recorded for this batch.
+                </div>
+            </div>
+            <div class="modal-footer border-top px-4 py-2">
+                <button type="button" class="btn btn-light btn-sm rounded-3 px-3" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Unmatched Employees Modal -->
+<div class="modal fade" id="batchUnmatchedModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0">Unmatched Employee Warnings</h5>
+                    <small class="text-muted" id="batchUnmatchedSubtitle">—</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="table-responsive border rounded-3">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Employee Code</th>
+                                <th>Punch Count</th>
+                                <th>Excel Row Numbers</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batchUnmatchedTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-top px-4 py-2">
+                <button type="button" class="btn btn-dark btn-sm rounded-3" id="btnExportBatchUnmatchedCsv">
+                    <i class="bi bi-download me-1"></i> Export CSV
+                </button>
+                <button type="button" class="btn btn-light btn-sm rounded-3 px-3" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="dash-toast" id="dashToast" role="status" aria-live="polite">
+    <i class="dash-toast-icon bi bi-check-circle-fill text-success"></i>
+    <span id="dashToastMessage">Done</span>
+</div>
+
+@section Scripts {
+    <script src="~/js/attendance/attendance-api.js" asp-append-version="true"></script>
+    <script src="~/js/attendance/history.js" asp-append-version="true"></script>
+}

@@ -21,6 +21,7 @@ $(function () {
     const PUT_EMPLOYEE_URL = `${apiBaseUrl}/api/Employees`;
     const GET_MARITAL_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllMaritalStatus`;
     const GET_RELIGION_URL = `${apiBaseUrl}/api/Dropdown/GetAllReligion`;
+    const GET_SHIFTS_URL = `${apiBaseUrl}/api/Shifts/GetAll`;
 
     // Table & State containers
     const $table = $('#employeeTable');
@@ -170,6 +171,14 @@ $(function () {
                                             Joining Date <span class="text-danger">*</span>
                                         </label>
                                         <input type="date" class="form-control form-control-sm rounded-3" id="editEmpJoiningDate" required />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="editEmpShiftId" class="form-label small fw-bold text-dark mb-1">
+                                            Assigned Shift
+                                        </label>
+                                        <select class="form-select form-select-sm rounded-3" id="editEmpShiftId">
+                                            <option value="">-- Company Default Shift --</option>
+                                        </select>
                                     </div>
                                     <div class="col-12">
                                         <div class="form-check form-switch mt-1">
@@ -1101,6 +1110,45 @@ $(function () {
 
     // Dropdown loader for Edit Employee modal
     let editDropdownsLoaded = false;
+    let editShiftsCache = null;
+    function loadEditShiftDropdown(selectedShiftId) {
+        const $sel = $('#editEmpShiftId');
+        const applySelection = function (list) {
+            let opts = '<option value="">-- Company Default Shift --</option>';
+            (list || []).forEach(function (s) {
+                const label = s.isDefault ? `${s.name} (Default)` : s.name;
+                opts += `<option value="${s.id}">${escapeHtml(label)}</option>`;
+            });
+            $sel.html(opts);
+            if (selectedShiftId) {
+                $sel.val(String(selectedShiftId));
+            } else {
+                $sel.val('');
+            }
+        };
+
+        if (editShiftsCache !== null) {
+            applySelection(editShiftsCache);
+            return;
+        }
+
+        const token = getAuthToken();
+        const headers = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        $.ajax({
+            url: GET_SHIFTS_URL,
+            type: 'GET',
+            dataType: 'json',
+            headers: headers,
+            success: function (res) {
+                const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : (res && res.data && Array.isArray(res.data.items) ? res.data.items : []));
+                editShiftsCache = list;
+                applySelection(list);
+            }
+        });
+    }
+
     function loadEditDropdowns(selectedMaritalStatus, selectedReligion) {
         const token = getAuthToken();
         const headers = { 'Accept': 'application/json' };
@@ -1191,7 +1239,9 @@ $(function () {
         // Pre-populate dropdown selections
         const maritalVal = emp.maritalStatus ?? emp.MaritalStatus ?? 1;
         const religionVal = emp.religion ?? emp.Religion ?? 1;
+        const shiftVal = emp.shiftId ?? emp.ShiftId ?? '';
         loadEditDropdowns(maritalVal, religionVal);
+        loadEditShiftDropdown(shiftVal);
 
         // Profile Photo Thumbnail
         const $photoWrapper = $('#editCurrentPhotoWrapper');
@@ -1291,6 +1341,10 @@ $(function () {
         formData.append('EmployeeCode', employeeCode);
         formData.append('Designation', designation);
         formData.append('JoiningDate', joiningDateIso);
+        const shiftIdVal = $('#editEmpShiftId').val();
+        if (shiftIdVal) {
+            formData.append('ShiftId', String(shiftIdVal));
+        }
         formData.append('IsUser', isUser ? 'true' : 'false');
         formData.append('Mobile', mobile);
         formData.append('Email', email);

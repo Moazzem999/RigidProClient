@@ -1,0 +1,212 @@
+@{
+    Layout = "_DashboardLayout";
+    ViewData["Title"] = "Shift Management";
+    var apiBaseUrl = ViewBag.ApiBaseUrl ?? "https://localhost:7148";
+}
+
+<link rel="stylesheet" href="~/css/attendance.css" asp-append-version="true" />
+
+<div class="employee-page-wrapper" id="shiftsPageContainer" data-api-base-url="@apiBaseUrl">
+    <nav aria-label="breadcrumb" class="dash-breadcrumb">
+        <span>HRM</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span>Attendance</span>
+        <span class="separator"><i class="bi bi-chevron-right"></i></span>
+        <span class="current">Shift Management</span>
+    </nav>
+
+    <div class="dashboard-heading-area d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+            <h1 class="dashboard-title">Shift Management</h1>
+            <p class="dashboard-subtitle">Configure day and night shifts, grace periods, day cutoff times, and company default shifts.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm" id="btnAddShift">
+                <i class="bi bi-plus-lg"></i>
+                <span class="fw-semibold">Add Shift</span>
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm" id="btnRefreshShifts">
+                <i class="bi bi-arrow-clockwise"></i>
+                <span class="fw-semibold">Refresh</span>
+            </button>
+        </div>
+    </div>
+
+    <partial name="_AttendanceNav" />
+
+    <div class="dash-table-card">
+        <div class="dash-card-header">
+            <div class="dash-card-header-left">
+                <div class="dash-header-icon">
+                    <i class="bi bi-moon-stars-fill"></i>
+                </div>
+                <div>
+                    <h2 class="dash-card-title">Configured Shifts</h2>
+                    <p class="dash-card-subtitle">All shifts available for employee assignment and attendance calculation</p>
+                </div>
+            </div>
+            <div class="dash-toolbar-controls">
+                <span class="badge bg-light text-dark border px-3 py-2 rounded-3" id="shiftCountBadge">0 shifts</span>
+            </div>
+        </div>
+
+        <div class="table-responsive dash-table-responsive">
+            <table class="table dash-custom-table" id="shiftsTable">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">#</th>
+                        <th>Shift Name</th>
+                        <th>Start Time</th>
+                        <th>End Time</th>
+                        <th>Shift Type</th>
+                        <th>Grace (mins)</th>
+                        <th>Half-Day (mins)</th>
+                        <th>Day Cutoff</th>
+                        <th>Default</th>
+                        <th class="text-end" style="width: 110px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="shiftsTableBody"></tbody>
+            </table>
+
+            <div id="shiftsLoadingState" class="dash-table-state-box">
+                <div class="dash-state-icon-circle icon-loading">
+                    <div class="spinner-border text-primary" role="status" style="width: 2rem; height: 2rem;"></div>
+                </div>
+                <h3 class="dash-state-title">Loading Shifts...</h3>
+                <p class="dash-state-desc">Fetching shift definitions from the server.</p>
+            </div>
+
+            <div id="shiftsEmptyState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-empty">
+                    <i class="bi bi-clock"></i>
+                </div>
+                <h3 class="dash-state-title">No Shifts Configured</h3>
+                <p class="dash-state-desc">Create your first day or night shift to assign to employees.</p>
+            </div>
+
+            <div id="shiftsErrorState" class="dash-table-state-box d-none">
+                <div class="dash-state-icon-circle icon-error">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+                <h3 class="dash-state-title">Failed to Load Shifts</h3>
+                <p class="dash-state-desc" id="shiftsErrorText">Unable to connect to the server.</p>
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-3" id="btnRetryShifts">Retry</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create / Edit Shift Modal -->
+<div class="modal fade" id="shiftModal" tabindex="-1" aria-labelledby="shiftModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <form id="shiftForm" class="modal-content border-0 shadow-lg rounded-4" novalidate>
+            <input type="hidden" id="shiftId" value="0" />
+            <div class="modal-header border-bottom px-4 py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="create-modal-icon-badge" style="background: #eef2ff; color: #4f46e5;">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="shiftModalTitle">Add Shift</h5>
+                        <small class="text-muted">Define shift timings and attendance thresholds</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="alert alert-danger py-2 px-3 small rounded-3 d-none mb-3" id="shiftModalAlert"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label for="shiftName" class="form-label small fw-bold">Shift Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control rounded-3" id="shiftName" placeholder="e.g. General Day Shift or Night Shift" required />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="shiftStartTime" class="form-label small fw-bold">Start Time <span class="text-danger">*</span></label>
+                        <input type="time" step="1" class="form-control rounded-3" id="shiftStartTime" value="09:00:00" required />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="shiftEndTime" class="form-label small fw-bold">End Time <span class="text-danger">*</span></label>
+                        <input type="time" step="1" class="form-control rounded-3" id="shiftEndTime" value="17:00:00" required />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="shiftDayCutoffTime" class="form-label small fw-bold">Day Cutoff Time <span class="text-danger">*</span></label>
+                        <input type="time" step="1" class="form-control rounded-3" id="shiftDayCutoffTime" value="12:00:00" required />
+                        <div class="form-text small">Used for overnight/night shift grouping.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="shiftGraceMinutes" class="form-label small fw-bold">Grace Period (Minutes)</label>
+                        <input type="number" min="0" max="240" class="form-control rounded-3" id="shiftGraceMinutes" value="15" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="shiftHalfDayMinutes" class="form-label small fw-bold">Half-Day Threshold (Minutes)</label>
+                        <input type="number" min="0" max="720" class="form-control rounded-3" id="shiftHalfDayMinutes" value="240" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="att-info-card h-100">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="shiftIsNightShift" />
+                                <label class="form-check-label fw-bold small" for="shiftIsNightShift">
+                                    Night Shift (Crosses Midnight)
+                                </label>
+                                <div class="text-muted small mt-1">Enable when End Time is on the following calendar day (e.g. 22:00 to 06:00).</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="att-info-card h-100">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="shiftIsDefault" />
+                                <label class="form-check-label fw-bold small" for="shiftIsDefault">
+                                    Company Default Shift
+                                </label>
+                                <div class="text-muted small mt-1">Fallback shift used for employees without a specific shift assigned.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top px-4 py-3">
+                <button type="button" class="btn btn-light rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold" id="btnSaveShift">Save Shift</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Delete Shift Confirmation Modal -->
+<div class="modal fade" id="deleteShiftModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-body text-center p-4">
+                <div class="text-danger fs-1 mb-2"><i class="bi bi-trash3-fill"></i></div>
+                <h5 class="fw-bold mb-1">Delete Shift?</h5>
+                <p class="small text-muted mb-3">Are you sure you want to delete <strong id="deleteShiftNameLabel"></strong>?</p>
+                <input type="hidden" id="deleteShiftId" value="0" />
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-light btn-sm rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger btn-sm rounded-3 px-3" id="btnConfirmDeleteShift">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="dash-toast" id="dashToast" role="status" aria-live="polite">
+    <i class="dash-toast-icon bi bi-check-circle-fill text-success"></i>
+    <span id="dashToastMessage">Done</span>
+</div>
+
+@section Scripts {
+    <script src="~/js/attendance/attendance-api.js" asp-append-version="true"></script>
+    <script src="~/js/attendance/shifts.js" asp-append-version="true"></script>
+}

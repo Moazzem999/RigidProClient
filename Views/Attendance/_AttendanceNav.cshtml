@@ -1,0 +1,26 @@
+@{
+    var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
+}
+
+<div class="att-subnav mb-4">
+    <a asp-controller="Attendance" asp-action="Daily"
+       class="att-subnav-link @(string.Equals(currentAction, "Daily", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+        <i class="bi bi-calendar-check"></i>
+        <span>Daily Attendance</span>
+    </a>
+    <a asp-controller="Attendance" asp-action="Import"
+       class="att-subnav-link @(string.Equals(currentAction, "Import", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+        <i class="bi bi-file-earmark-arrow-up"></i>
+        <span>Import Excel / CSV</span>
+    </a>
+    <a asp-controller="Attendance" asp-action="History"
+       class="att-subnav-link @(string.Equals(currentAction, "History", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+        <i class="bi bi-clock-history"></i>
+        <span>Import History</span>
+    </a>
+    <a asp-controller="Attendance" asp-action="Shifts"
+       class="att-subnav-link @(string.Equals(currentAction, "Shifts", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+        <i class="bi bi-moon-stars"></i>
+        <span>Shift Management</span>
+    </a>
+</div>
