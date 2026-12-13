@@ -19,7 +19,7 @@ $(function () {
     const CREATE_EMPLOYEE_URL = `${apiBaseUrl}/api/Employees`;
     const GET_MARITAL_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllMaritalStatus`;
     const GET_RELIGION_URL = `${apiBaseUrl}/api/Dropdown/GetAllReligion`;
-    const GET_SHIFTS_URL = `${apiBaseUrl}/api/Shifts/GetAll`;
+    const GET_SHIFTS_URL = `${apiBaseUrl}/api/Shifts/GetAllActive`;
 
     const $form = $('#createEmployeeForm');
     const $submitBtn = $('#btnSubmitEmployee');
@@ -254,8 +254,9 @@ $(function () {
                 const list = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : (res && res.data && Array.isArray(res.data.items) ? res.data.items : []));
                 let opts = '<option value="">-- Company Default Shift --</option>';
                 list.forEach(function (s) {
-                    const label = s.isDefault ? `${s.name} (Default)` : s.name;
-                    opts += `<option value="${s.id}">${label}</option>`;
+                    const timeRange = (s.startTime && s.endTime) ? ` (${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)})` : '';
+                    const label = s.isDefault ? `${s.name}${timeRange} (Default)` : `${s.name}${timeRange}`;
+                    opts += `<option value="${s.id}" ${s.isDefault ? 'selected' : ''}>${label}</option>`;
                 });
                 $shiftId.html(opts);
             }

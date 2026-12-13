@@ -21,7 +21,7 @@ $(function () {
     const PUT_EMPLOYEE_URL = `${apiBaseUrl}/api/Employees`;
     const GET_MARITAL_STATUS_URL = `${apiBaseUrl}/api/Dropdown/GetAllMaritalStatus`;
     const GET_RELIGION_URL = `${apiBaseUrl}/api/Dropdown/GetAllReligion`;
-    const GET_SHIFTS_URL = `${apiBaseUrl}/api/Shifts/GetAll`;
+    const GET_SHIFTS_URL = `${apiBaseUrl}/api/Shifts/GetAllActive`;
 
     // Table & State containers
     const $table = $('#employeeTable');
@@ -1116,7 +1116,8 @@ $(function () {
         const applySelection = function (list) {
             let opts = '<option value="">-- Company Default Shift --</option>';
             (list || []).forEach(function (s) {
-                const label = s.isDefault ? `${s.name} (Default)` : s.name;
+                const timeRange = (s.startTime && s.endTime) ? ` (${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)})` : '';
+                const label = s.isDefault ? `${s.name}${timeRange} (Default)` : `${s.name}${timeRange}`;
                 opts += `<option value="${s.id}">${escapeHtml(label)}</option>`;
             });
             $sel.html(opts);
