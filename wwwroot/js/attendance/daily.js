@@ -551,6 +551,7 @@ $(function () {
                     head: [['Code', 'Employee', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Work Hrs', 'Late', 'Early Out', 'Punches', 'Status', 'Override']],
                     body: rows.map((r) => [r.code, r.name, r.date, r.shift, r.checkIn, r.checkOut, r.workingHrs, r.lateMins, r.earlyOutMins, r.punches, r.status, r.override]),
                     foot: [['', '', '', '', '', 'TOTAL', Api.formatWorkingHours(totals.workHours), `${totals.lateMinutes}m`, `${totals.earlyOutMinutes}m`, '', '', '']],
+                    showFoot: 'lastPage',
                     styles: { fontSize: 8, cellPadding: 4 },
                     headStyles: { fillColor: [37, 99, 235] },
                     footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' }
