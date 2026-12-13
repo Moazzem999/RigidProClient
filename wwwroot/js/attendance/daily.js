@@ -26,6 +26,8 @@ $(function () {
     let currentPage = 1;
     let currentRecords = [];
     let searchTimer = null;
+    let empSearchTimer = null;
+    let activeEmpSearchIndex = -1;
     let attendanceStatuses = [
         { id: 1, name: 'Present' },
         { id: 2, name: 'Late' },
@@ -115,19 +117,84 @@ $(function () {
             });
     }
 
-    function loadEmployeesFilter() {
-        client.getEmployees({ PageNumber: 1, PageSize: 200 })
-            .then(function (paged) {
-                const items = paged.items || [];
-                let opts = '<option value="">All Employees</option>';
-                items.forEach(function (emp) {
-                    const code = emp.employeeCode || '';
-                    const name = emp.name || '';
-                    opts += `<option value="${emp.id}">${Api.escapeHtml(code ? `${code} - ${name}` : name)}</option>`;
-                });
-                $('#filterEmployee').html(opts);
+    function getFullImageUrl(path) {
+        if (!path) return '';
+        if (/^https?:\/\//i.test(path)) return path;
+        return `${client.baseUrl}/${String(path).replace(/^\/+/, '')}`;
+    }
+
+    function updateEmpDropdownHighlight($items) {
+        $items.removeClass('active');
+        if (activeEmpSearchIndex >= 0 && activeEmpSearchIndex < $items.length) {
+            const $active = $items.eq(activeEmpSearchIndex).addClass('active');
+            const el = $active[0];
+            if (el && typeof el.scrollIntoView === 'function') {
+                el.scrollIntoView({ block: 'nearest' });
+            }
+        }
+    }
+
+    function selectFilterEmployeeItem($item) {
+        const empId = $item.data('emp-id');
+        const empName = $item.data('emp-name') || '';
+        const empCode = $item.data('emp-code') || '';
+        const label = empCode ? `${empName} (${empCode})` : empName;
+
+        $('#filterEmployeeId').val(empId ? String(empId) : '');
+        $('#filterEmployeeSearch').val(label);
+        $('#filterEmployeeDropdown').addClass('d-none').empty();
+        activeEmpSearchIndex = -1;
+        loadDailyAttendance(1);
+    }
+
+    function searchEmployeesForFilter(term) {
+        const $dropdown = $('#filterEmployeeDropdown');
+        const $spinner = $('#filterEmployeeSpinner');
+        const trimmed = (term || '').trim();
+
+        if (!trimmed) {
+            activeEmpSearchIndex = -1;
+            $dropdown.addClass('d-none').empty();
+            return;
+        }
+
+        $spinner.removeClass('d-none');
+        client.searchEmployeesByName(trimmed)
+            .then(function (employees) {
+                if (!employees || !employees.length) {
+                    $dropdown.html('<li class="px-3 py-2 text-muted small">No matching employees found.</li>').removeClass('d-none');
+                    return;
+                }
+                const itemsHtml = employees.map(function (emp) {
+                    const empId = emp.id ?? 0;
+                    const empName = Api.escapeHtml(emp.name || 'Unnamed');
+                    const empCode = Api.escapeHtml(emp.employeeCode || '');
+                    const designation = Api.escapeHtml(emp.designation || '');
+                    const initial = (emp.name || 'E').trim().charAt(0).toUpperCase();
+                    const photoUrl = getFullImageUrl(emp.imagePath);
+                    const avatarHtml = photoUrl
+                        ? `<img src="${photoUrl}" alt="${empName}" class="att-emp-avatar" onerror="this.style.display='none'" />`
+                        : `<div class="att-emp-avatar">${initial}</div>`;
+
+                    return `
+                        <li class="att-emp-item" data-emp-id="${empId}" data-emp-name="${empName}" data-emp-code="${empCode}">
+                            ${avatarHtml}
+                            <div class="min-width-0">
+                                <div class="fw-semibold text-dark small text-truncate">${empName} ${empCode ? `<span class="text-primary">(${empCode})</span>` : ''}</div>
+                                ${designation ? `<div class="text-muted" style="font-size: 0.75rem;">${designation}</div>` : ''}
+                            </div>
+                        </li>
+                    `;
+                }).join('');
+                activeEmpSearchIndex = -1;
+                $dropdown.html(itemsHtml).removeClass('d-none');
             })
-            .catch(function () {});
+            .catch(function () {
+                $dropdown.html('<li class="px-3 py-2 text-danger small">Unable to search employees.</li>').removeClass('d-none');
+            })
+            .finally(function () {
+                $spinner.addClass('d-none');
+            });
     }
 
     function updateKpis(items, totalCount) {
@@ -242,7 +309,7 @@ $(function () {
         const params = {
             fromDate: $('#filterFromDate').val(),
             toDate: $('#filterToDate').val(),
-            employeeId: $('#filterEmployee').val(),
+            employeeId: $('#filterEmployeeId').val(),
             attendanceStatus: statusFilter,
             status: statusFilter,
             search: ($('#filterSearch').val() || '').trim(),
@@ -259,8 +326,74 @@ $(function () {
     }
 
     // Filter events
-    $('#filterFromDate, #filterToDate, #filterEmployee, #filterStatus, #dailyPageSizeSelect').on('change', function () {
+    $('#filterFromDate, #filterToDate, #filterStatus, #dailyPageSizeSelect').on('change', function () {
         loadDailyAttendance(1);
+    });
+
+    // Employee Searchbox Events
+    $('#filterEmployeeSearch').on('input', function () {
+        const term = $(this).val() || '';
+        const hadSelected = Boolean($('#filterEmployeeId').val());
+        activeEmpSearchIndex = -1;
+        $('#filterEmployeeId').val('');
+
+        if (!term.trim() && hadSelected) {
+            loadDailyAttendance(1);
+        }
+
+        if (empSearchTimer) clearTimeout(empSearchTimer);
+        empSearchTimer = setTimeout(function () {
+            searchEmployeesForFilter(term);
+        }, 300);
+    });
+
+    $('#filterEmployeeSearch').on('keydown', function (e) {
+        const $dropdown = $('#filterEmployeeDropdown');
+        if ($dropdown.hasClass('d-none')) return;
+
+        const $items = $dropdown.find('.att-emp-item');
+        if (!$items.length) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeEmpSearchIndex = (activeEmpSearchIndex + 1) % $items.length;
+            updateEmpDropdownHighlight($items);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeEmpSearchIndex = activeEmpSearchIndex <= 0 ? $items.length - 1 : activeEmpSearchIndex - 1;
+            updateEmpDropdownHighlight($items);
+        } else if (e.key === 'Enter') {
+            if (activeEmpSearchIndex >= 0 && activeEmpSearchIndex < $items.length) {
+                e.preventDefault();
+                selectFilterEmployeeItem($items.eq(activeEmpSearchIndex));
+            }
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            $dropdown.addClass('d-none');
+            activeEmpSearchIndex = -1;
+        }
+    });
+
+    $('#filterEmployeeDropdown').on('click', '.att-emp-item', function () {
+        selectFilterEmployeeItem($(this));
+    });
+
+    $('#btnClearFilterEmployee').on('click', function () {
+        const hadSelected = Boolean($('#filterEmployeeId').val());
+        activeEmpSearchIndex = -1;
+        $('#filterEmployeeId').val('');
+        $('#filterEmployeeSearch').val('').focus();
+        $('#filterEmployeeDropdown').addClass('d-none').empty();
+        if (hadSelected) {
+            loadDailyAttendance(1);
+        }
+    });
+
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('.att-emp-search-wrap').length) {
+            $('#filterEmployeeDropdown').addClass('d-none');
+            activeEmpSearchIndex = -1;
+        }
     });
 
     $('#filterSearch').on('input', function () {
@@ -378,7 +511,6 @@ $(function () {
             });
     });
 
-    loadEmployeesFilter();
     loadAttendanceStatuses().then(function () {
         loadDailyAttendance(1);
     });
