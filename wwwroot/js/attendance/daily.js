@@ -250,6 +250,7 @@ $(function () {
 
         if (currentRecords.length === 0) {
             $tableBody.empty();
+            $('#dailyTableFoot').addClass('d-none');
             $countSummary.text('Showing 0 records');
             $paginationNav.addClass('d-none');
             setState('empty');
@@ -294,6 +295,12 @@ $(function () {
         }).join('');
 
         $tableBody.html(rowsHtml);
+        const totals = computeTotals(currentRecords);
+        $('#footTotalWorkHrs').text(Api.formatWorkingHours(totals.workHours));
+        $('#footTotalLate').text(`${totals.lateMinutes}m`);
+        $('#footTotalEarlyOut').text(`${totals.earlyOutMinutes}m`);
+        $('#dailyTableFoot').removeClass('d-none');
+
         $countSummary.text(`Showing ${currentRecords.length} of ${totalCount} record${totalCount === 1 ? '' : 's'} (Page ${paged.pageNumber} of ${paged.totalPages})`);
         renderPagination(paged.pageNumber, paged.totalPages);
         setState('table');
@@ -414,6 +421,15 @@ $(function () {
         return `${timePart} (${datePart})`;
     }
 
+    function computeTotals(records) {
+        return (records || []).reduce(function (acc, r) {
+            acc.workHours += Number(r.workingHours) || 0;
+            acc.lateMinutes += Number(r.lateMinutes) || 0;
+            acc.earlyOutMinutes += Number(r.earlyOutMinutes) || 0;
+            return acc;
+        }, { workHours: 0, lateMinutes: 0, earlyOutMinutes: 0 });
+    }
+
     function buildExportRows() {
         return (currentRecords || []).map(function (r) {
             const statusObj = resolveStatusInfo(r.attendanceStatus ?? r.status, r.attendanceStatusName ?? r.statusName);
@@ -447,6 +463,11 @@ $(function () {
             return;
         }
 
+        const totals = computeTotals(currentRecords);
+        const totalWorkStr = Api.formatWorkingHours(totals.workHours);
+        const totalLateStr = `${totals.lateMinutes}m`;
+        const totalEarlyOutStr = `${totals.earlyOutMinutes}m`;
+
         if (typeof window.XLSX !== 'undefined') {
             const sheetRows = rows.map(function (r) {
                 return {
@@ -464,6 +485,20 @@ $(function () {
                     'Override': r.override
                 };
             });
+            sheetRows.push({
+                'Employee Code': '',
+                'Employee Name': '',
+                'Date': '',
+                'Shift': '',
+                'Check-In': '',
+                'Check-Out': 'TOTAL',
+                'Working Hrs': totalWorkStr,
+                'Late (m)': totalLateStr,
+                'Early Out (m)': totalEarlyOutStr,
+                'Punches': '',
+                'Status': '',
+                'Override': ''
+            });
             const ws = window.XLSX.utils.json_to_sheet(sheetRows);
             const wb = window.XLSX.utils.book_new();
             window.XLSX.utils.book_append_sheet(wb, ws, 'Daily Attendance');
@@ -480,6 +515,7 @@ $(function () {
                 .map((v) => `"${String(v).replace(/"/g, '""')}"`);
             csvLines.push(vals.join(','));
         });
+        csvLines.push(['', '', '', '', '', 'TOTAL', totalWorkStr, totalLateStr, totalEarlyOutStr, '', '', ''].map((v) => `"${v}"`).join(','));
         const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -509,12 +545,15 @@ $(function () {
             doc.text(`Date Range: ${from} to ${to}  |  Total Records: ${rows.length}`, 40, 52);
 
             if (typeof doc.autoTable === 'function') {
+                const totals = computeTotals(currentRecords);
                 doc.autoTable({
                     startY: 64,
                     head: [['Code', 'Employee', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Work Hrs', 'Late', 'Early Out', 'Punches', 'Status', 'Override']],
                     body: rows.map((r) => [r.code, r.name, r.date, r.shift, r.checkIn, r.checkOut, r.workingHrs, r.lateMins, r.earlyOutMins, r.punches, r.status, r.override]),
+                    foot: [['', '', '', '', '', 'TOTAL', Api.formatWorkingHours(totals.workHours), `${totals.lateMinutes}m`, `${totals.earlyOutMinutes}m`, '', '', '']],
                     styles: { fontSize: 8, cellPadding: 4 },
-                    headStyles: { fillColor: [37, 99, 235] }
+                    headStyles: { fillColor: [37, 99, 235] },
+                    footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' }
                 });
             }
 

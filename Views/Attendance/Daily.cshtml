@@ -153,6 +153,15 @@
                     </tr>
                 </thead>
                 <tbody id="dailyTableBody"></tbody>
+                <tfoot id="dailyTableFoot" class="table-light fw-bold d-none">
+                    <tr>
+                        <td colspan="5" class="text-end text-uppercase small text-muted">Total</td>
+                        <td id="footTotalWorkHrs" class="text-nowrap text-dark">0h 00m</td>
+                        <td id="footTotalLate" class="text-warning">0m</td>
+                        <td id="footTotalEarlyOut" class="text-danger">0m</td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tfoot>
             </table>
 
             <div id="dailyLoadingState" class="dash-table-state-box">
